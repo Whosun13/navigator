@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b63ce">
+<title>Navigator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#14181f;--mute:#5d6673;--line:#e3e6eb;--brand:#0b63ce;--start:#16a34a;--end:#dc2626;--walk:#7c3aed;--car:#0b63ce;--bike:#0d9488;--done:#9aa3ae}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+#map{position:fixed;inset:0}
+button,select,input{font:inherit;font-size:15px;color:var(--ink)}
+button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:#b9c0ca}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600;width:100%;min-height:48px;font-size:16px}
+button.go{background:var(--start);border-color:var(--start)}
+button.primary:disabled{opacity:.5;cursor:default}
+button.sm{padding:4px 9px;min-height:32px;font-size:13px}
+button.icon{width:40px;padding:0;display:grid;place-items:center;flex:none}
+select{border:1px solid var(--line);border-radius:10px;padding:8px;min-height:40px;background:var(--panel);width:100%}
+/* panel */
+#panel{position:fixed;z-index:1000;left:12px;top:12px;width:400px;max-height:calc(100vh - 24px);background:var(--panel);border-radius:16px;box-shadow:0 8px 30px #0002;display:flex;flex-direction:column;overflow:hidden}
+#handle{display:none}
+#pbody{overflow-y:auto;padding:14px 16px 18px}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:transparent;min-height:36px;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
+.seg{display:flex;gap:4px;margin-bottom:12px}
+.seg button{flex:1;font-size:14px}
+.fields{position:relative;display:grid;grid-template-columns:14px 1fr auto;gap:8px 8px;align-items:center;margin-bottom:10px}
+.fields .dot{width:12px;height:12px;border-radius:50%}
+.fields input{border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:42px;width:100%;background:var(--bg)}
+.fields input:focus{background:var(--panel)}
+.sugg{position:absolute;z-index:5;left:22px;right:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 20px #0002;list-style:none;margin:0;padding:4px 0;max-height:260px;overflow-y:auto}
+.sugg li{padding:8px 12px;cursor:pointer;font-size:14px}
+.sugg li small{display:block;color:var(--mute);font-size:12px}
+.sugg li:hover,.sugg li.act{background:var(--bg)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:14px 0 6px}
+.info{font-size:13px;color:var(--mute)}
+.err{color:var(--end);font-size:13px;margin-top:6px}
+#pts{list-style:none;margin:6px 0 0;padding:0;max-height:240px;overflow-y:auto}
+#pts li{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+#pts li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}
+textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
+#spin{display:none;font-size:13px;color:var(--brand);margin-top:8px}
+#res{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.big{display:flex;gap:22px;align-items:flex-end;margin-bottom:8px}
+.big b{display:block;font-size:26px;line-height:1.1}
+.big span{font-size:12px;color:var(--mute)}
+.save{color:var(--start);font-size:13px;font-weight:600;margin-bottom:6px}
+ol.order{padding:0;list-style:none;margin:8px 0;font-size:14px}
+ol.order li{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+ol.order li.done{color:var(--done);text-decoration:line-through}
+ol.order li.done .num{background:var(--done)}
+ol.order li small{color:var(--mute);margin-left:auto;white-space:nowrap;text-decoration:none}
+ol.order input{width:20px;height:20px;flex:none}
+details{margin-top:8px;font-size:14px}
+details ol{padding-left:20px;margin:6px 0}
+details li{margin:4px 0}
+.links{font-size:13px;margin-top:8px;display:flex;gap:14px;flex-wrap:wrap}
+a{color:var(--brand)}
+.note{font-size:11px;color:var(--mute);margin-top:14px}
+/* map items */
+.mk{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 5px #0006;color:#fff;font:700 11px/24px Inter,sans-serif;text-align:center}
+.mk.done{background:var(--done)!important}
+.me{width:20px;height:20px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 7px #2563eb33}
+.me.nav{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(var(--rot,-45deg))}
+#legend{position:fixed;z-index:900;right:12px;bottom:28px;background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 2px 8px #0002;display:none}
+#legend div{display:flex;align-items:center;gap:8px;margin:2px 0}
+#legend i{display:inline-block;width:28px;height:0;border-top:5px solid}
+#hint{position:fixed;z-index:1100;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;display:none;box-shadow:0 4px 14px #0003;max-width:92vw;text-align:center}
+#locBtn{position:fixed;z-index:900;right:12px;bottom:120px;width:46px;height:46px;border-radius:50%;box-shadow:0 2px 8px #0003;padding:0;display:grid;place-items:center}
+/* navigation */
+#navTop,#navBot{position:fixed;z-index:1200;left:0;right:0;display:none}
+body.nav #navTop,body.nav #navBot{display:block}
+body.nav #panel,body.nav #legend{display:none!important}
+#navTop{top:0;padding:max(10px,env(safe-area-inset-top)) 10px 0}
+.mcard{max-width:560px;margin:0 auto;background:#0f3d75;color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 6px 20px #0004}
+.mcard svg{flex:none}
+#mDist{font-size:30px;font-weight:700;line-height:1}
+#mText{font-size:17px;line-height:1.25;margin-top:4px}
+#mThen{max-width:560px;margin:6px auto 0;background:#0b2f5c;color:#dbe7f7;border-radius:10px;padding:6px 12px;font-size:13px;display:none}
+#navBot{bottom:0;padding:0 10px max(10px,env(safe-area-inset-bottom))}
+.nbar{max-width:560px;margin:0 auto;background:var(--panel);border-radius:16px;box-shadow:0 -2px 20px #0003;padding:12px 14px}
+.nstat{display:flex;gap:18px;align-items:flex-end}
+.nstat b{font-size:22px;display:block;line-height:1.1}
+.nstat span{font-size:12px;color:var(--mute)}
+#nNext{font-size:14px;margin:8px 0;display:flex;gap:8px;align-items:center}
+#nNext .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nMsg{font-size:13px;color:var(--warn,#b45309);min-height:0}
+/* tungi rejim */
+body.dark{--bg:#262a31;--panel:#1b1e23;--ink:#e8eaed;--mute:#9aa3ae;--line:#363b44}
+body.dark .night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}
+body.dark .leaflet-control-zoom a,body.dark .leaflet-control-layers{background:#1b1e23;color:#e8eaed}
+/* yangi qismlar */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips button{flex:none;font-size:13px;min-height:34px;padding:4px 11px;border-radius:17px;white-space:nowrap}
+.cmp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+.cmp button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;font-size:12px;color:var(--mute)}
+.cmp button b{font-size:15px;color:var(--ink)}
+.cmp button.on{border:2px solid var(--brand);background:var(--panel)}
+.segbar{display:flex;gap:3px;align-items:center;margin:4px 0 10px;font-size:12px;color:var(--mute)}
+.segbar div{height:6px;border-radius:3px;min-width:6px}
+.segbar span{white-space:nowrap}
+#mLanes{display:none;gap:4px;margin-top:8px}
+#mLanes span{background:#0b2f5c;border-radius:6px;padding:3px;display:grid;place-items:center}
+#speed{position:fixed;z-index:1250;right:12px;top:150px;display:none;flex-direction:column;align-items:center;gap:6px}
+body.nav #speed{display:flex}
+#spLim{width:54px;height:54px;border-radius:50%;border:5px solid #dc2626;background:#fff;color:#111;font:700 19px/44px Inter,sans-serif;text-align:center;display:none}
+#spCur{width:54px;height:54px;border-radius:50%;background:#14181f;color:#fff;font:700 19px/54px Inter,sans-serif;text-align:center}
+#spCur.over{background:#dc2626}
+.dist{color:var(--mute);font-size:12px;margin-left:6px}
+/* jamoat transporti */
+.tb{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:700;color:#fff}
+.tb.walk{background:transparent;color:var(--walk);border:1px dashed var(--walk);font-weight:600}
+.tb.bus{background:#16a34a}.tb.metro{border-radius:11px}
+.its{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.itc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;display:block;width:100%}
+.itc.on{border:2px solid var(--brand);background:var(--panel);color:var(--ink)}
+.itc .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.itc .top b{font-size:18px}.itc .meta{font-size:12px;color:var(--mute)}
+.itc .chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
+.itc .chain i{color:var(--mute);font-style:normal;font-size:11px}
+ol.isteps{padding-left:20px;margin:6px 0;font-size:14px}ol.isteps li{margin:6px 0}
+/* mobile: bottom sheet */
+@media (max-width:760px){
+ #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:none;height:var(--sh,46vh);border-radius:18px 18px 0 0;transition:height .25s ease;padding-bottom:env(safe-area-inset-bottom)}
+ #panel.drag{transition:none}
+ #handle{display:block;padding:8px 0 4px;cursor:grab;touch-action:none}
+ #handle::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#c9ced6;margin:0 auto}
+ #pbody{flex:1;padding-top:4px}
+ #legend{bottom:auto;top:64px;right:12px}
+ #locBtn{bottom:calc(var(--sh,46vh) + 12px)}
+ .leaflet-control-zoom{display:none}
+}
+@media (prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hint"></div>
+<div id="legend"></div>
+<button id="locBtn" title="Mening joylashuvim" aria-label="Mening joylashuvim"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b63ce" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+
+<aside id="panel">
+ <div id="handle" aria-label="Panelni kattalashtirish"></div>
+ <div id="pbody">
+  <div class="tabs" role="tablist">
+   <button data-tab="ab" class="on">Marshrut</button>
+   <button data-tab="multi">Ko'p nuqtali</button>
+  </div>
+  <div class="seg" id="modes">
+   <button data-m="car" class="on">Avtomobil</button>
+   <button data-m="foot">Piyoda</button>
+   <button data-m="bike">Velosiped</button>
+   <button data-m="transit" id="mTransit">Transport</button>
+  </div>
+
+  <div class="fields">
+   <span class="dot" style="background:var(--start)"></span>
+   <input id="fFrom" placeholder="Qayerdan: mening joylashuvim" autocomplete="off">
+   <button class="icon" id="pickFrom" title="Xaritadan tanlash" aria-label="Boshlanishni xaritadan tanlash"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+   <ul class="sugg" id="sFrom" hidden></ul>
+  </div>
+  <div class="fields" id="toRow">
+   <span class="dot" style="background:var(--end)"></span>
+   <input id="fTo" placeholder="Qayerga: manzil yoki joy nomi" autocomplete="off">
+   <button class="icon" id="pickTo" title="Xaritadan tanlash" aria-label="Manzilni xaritadan tanlash"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
+   <ul class="sugg" id="sTo" hidden></ul>
+  </div>
+  <div class="row" id="abTools"><button class="sm" id="swap">⇅ Almashtirish</button></div>
+  <div class="chips" id="cats"></div>
+
+  <div id="multiBox" hidden>
+   <h3>Kirib o'tiladigan joylar (<span id="cnt">0</span>)</h3>
+   <div class="fields" style="grid-template-columns:14px 1fr">
+    <span class="dot" style="background:var(--brand)"></span>
+    <input id="fAdd" placeholder="Joy qo'shish: nomi yoki manzili" autocomplete="off">
+    <ul class="sugg" id="sAdd" hidden></ul>
+   </div>
+   <div class="row">
+    <button class="sm" id="bAdd">Xaritada belgilash</button>
+    <button class="sm" id="bFile">Fayl</button>
+    <button class="sm" id="bPaste">Matn</button>
+    <button class="sm" id="bDemo">Namuna (20 ta)</button>
+    <button class="sm" id="bClear">Tozalash</button>
+   </div>
+   <input type="file" id="file" accept=".csv,.txt,.json,.geojson" hidden>
+   <div id="pasteBox" hidden style="margin-top:6px">
+    <textarea id="pasteTxt" placeholder="nomi,kenglik,uzunlik&#10;Chorsu bozori,41.3264,69.2353"></textarea>
+    <div class="row"><button class="sm" id="bPasteOk">Qo'shish</button><button class="sm" id="bPasteNo">Bekor qilish</button></div>
+   </div>
+   <div id="loadErr" class="err"></div>
+   <ul id="pts"></ul>
+   <h3>Tugash nuqtasi</h3>
+   <select id="endSel"></select>
+   <h3>Nimani tejash kerak</h3>
+   <div class="seg" id="crit" style="margin-bottom:4px">
+    <button data-c="duration" class="on">Vaqtni</button>
+    <button data-c="distance">Masofani</button>
+   </div>
+  </div>
+
+  <div style="margin-top:12px"><button id="bRoute" class="primary">Marshrut tuzish</button></div>
+  <div id="spin">Hisoblanmoqda…</div>
+  <div id="routeErr" class="err"></div>
+
+  <div id="res" hidden>
+   <div class="big"><div><b id="rDist"></b><span>masofa</span></div><div><b id="rTime"></b><span>yo'l vaqti</span></div><div><b id="rEta"></b><span>yetib borish</span></div></div>
+   <div class="cmp" id="cmp" hidden></div>
+   <div class="segbar" id="segbar" hidden></div>
+   <div id="tBox" hidden><div class="chips" id="tFilt"></div><div class="its" id="its"></div><ol class="isteps" id="isteps"></ol><p class="note" id="tNote"></p></div>
+   <div id="rSave" class="save"></div>
+   <button class="primary go" id="bGo">Yo'lga chiqish</button>
+   <div class="row" style="margin-top:6px"><button class="sm" id="bSim">Sinov: yurmasdan ko'rish</button></div>
+   <ol class="order" id="rOrder"></ol>
+   <details><summary>Burilishlar ro'yxati</summary><ol id="rSteps"></ol></details>
+   <div class="links"><a id="lYandex" target="_blank" rel="noopener">Yandex Kartada ochish</a><a id="lGoogle" target="_blank" rel="noopener">Google Maps</a></div>
+  </div>
+
+  <h3>Ovoz</h3>
+  <select id="voiceSel">
+   <option value="auto">Avtomatik (o'zbekcha ovoz bo'lmasa ruscha)</option>
+   <option value="uz">O'zbekcha</option>
+   <option value="ru">Ruscha</option>
+   <option value="off">O'chiq</option>
+  </select>
+  <div class="row" style="margin-top:6px"><button class="sm" id="bVoiceTest">Ovozni sinash</button><span class="info" id="voiceInfo"></span></div>
+
+  <h3>Xarita ko'rinishi</h3>
+  <select id="themeSel"><option value="auto">Avtomatik (kechqurun tungi)</option><option value="light">Kunduzgi</option><option value="dark">Tungi</option></select>
+  <p class="note">Xarita © OpenStreetMap hissachilari, © Esri. Jamoat transporti: opendata.tashkent.uz. Qidiruv: Photon (komoot). Marshrut: OSRM (routing.openstreetmap.de). Bepul serverlar, faqat sinov uchun. Tirbandlik hisobga olinmaydi.</p>
+ </div>
+</aside>
+
+<div id="navTop">
+ <div class="mcard"><svg id="mIcon" width="54" height="54" viewBox="0 0 48 48"></svg><div style="flex:1"><div id="mDist"></div><div id="mText"></div><div id="mLanes"></div></div></div>
+ <div id="mThen"></div>
+</div>
+<div id="speed"><div id="spLim"></div><div id="spCur">0</div></div>
+<div id="navBot">
+ <div class="nbar">
+  <div class="nstat"><div><b id="nLeft"></b><span>qoldi</span></div><div><b id="nTime"></b><span>vaqt</span></div><div><b id="nEta"></b><span>yetib borish</span></div>
+   <div style="margin-left:auto" class="row"><button class="icon" id="nVoice" title="Ovoz" aria-label="Ovozni yoqish yoki o'chirish">🔊</button></div></div>
+  <div id="nNext"><span class="num" id="nNum">1</span><span class="nm" id="nName"></span><button class="sm" id="nDone">Bajarildi</button></div>
+  <div id="nMsg"></div>
+  <button id="nStop" style="width:100%;margin-top:6px">Navigatsiyani to'xtatish</button>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ================= sozlamalar =================
+const OSRM={foot:'https://routing.openstreetmap.de/routed-foot',car:'https://routing.openstreetmap.de/routed-car',bike:'https://routing.openstreetmap.de/routed-bike'};
+const PHOTON='https://photon.komoot.io';
+const COLOR={car:'#0b63ce',foot:'#7c3aed',bike:'#0d9488',transit:'#16a34a'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ================= holat =================
+let st={tab:'ab',mode:'car',crit:'duration',from:null,to:null,points:[],end:{type:'none'},voice:'auto',theme:'auto',recent:[]};
+try{const s=JSON.parse(localStorage.getItem('nav2')||'null');if(s&&Array.isArray(s.points))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('nav2',JSON.stringify(st))}catch(e){}};
+let uid=Date.now(),pick=null,myPos=null,R=null,navOn=false;
+
+// ================= xarita =================
+const map=L.map('map',{zoomControl:true}).setView([41.3111,69.2797],12);
+map.zoomControl.setPosition('bottomright');
+// Xarita qatlamlari: asosiysi OpenStreetMap, ishlamasa o'ng yuqoridagi tugmadan boshqasini tanlash mumkin
+const LAYERS={
+ 'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap hissachilari'}),
+ 'Esri ko\'cha xaritasi':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, © OpenStreetMap'}),
+ 'Sun\'iy yo\'ldosh (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'})
+};
+let baseName='OpenStreetMap';try{const b=localStorage.getItem('nav_base');if(LAYERS[b])baseName=b}catch(e){}
+LAYERS[baseName].addTo(map);
+L.control.layers(LAYERS,null,{position:'topright'}).addTo(map);
+map.on('baselayerchange',e=>{baseName=e.name;applyTheme();try{localStorage.setItem('nav_base',e.name)}catch(_){}});
+// asosiy qatlam yuklanmasa, avtomatik Esri'ga o'tamiz
+let tileErr=0;Object.entries(LAYERS).forEach(([n,l])=>l.on('tileerror',()=>{if(n!==baseName)return;if(++tileErr===4&&n==='OpenStreetMap'){map.removeLayer(l);baseName='Esri ko\'cha xaritasi';LAYERS[baseName].addTo(map);applyTheme();hint("OpenStreetMap ochilmadi, Esri xaritasiga o'tildi",5000)}}));
+const ptLayer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map),catLayer=L.layerGroup().addTo(map);
+function applyTheme(){const h=new Date().getHours();const dark=st.theme==='dark'||(st.theme==='auto'&&(h>=19||h<6));
+ document.body.classList.toggle('dark',dark);map.getContainer().classList.toggle('night',!/Sun'iy/.test(baseName));
+ document.querySelector('meta[name=theme-color]').content=dark?'#1b1e23':'#0b63ce'}
+let meMk=null;
+const icon=(txt,color,cls='')=>L.divIcon({className:'',html:`<div class="mk ${cls}" style="background:${color}">${esc(txt)}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+let hintT;function hint(t,ms){const h=$('hint');h.textContent=t;h.style.display=t?'block':'none';clearTimeout(hintT);if(ms)hintT=setTimeout(()=>h.style.display='none',ms)}
+
+function setMe(lat,lon,heading){
+ if(!meMk)meMk=L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:2000,interactive:false}).addTo(map);
+ meMk.setLatLng([lat,lon]);
+ const el=meMk.getElement()&&meMk.getElement().firstChild;
+ if(el){el.classList.toggle('nav',navOn&&heading!=null);if(heading!=null)el.style.setProperty('--rot',(heading-45)+'deg')}
+}
+function locate(){return new Promise((res,rej)=>{
+ if(!navigator.geolocation)return rej(new Error("brauzer joylashuvni qo'llamaydi"));
+ navigator.geolocation.getCurrentPosition(p=>{myPos={lat:p.coords.latitude,lon:p.coords.longitude};setMe(myPos.lat,myPos.lon);res(myPos)},
+  e=>rej(new Error(e.code===1?"joylashuvga ruxsat berilmadi (brauzer sozlamalarida ruxsat bering yoki boshlanishni qo'lda tanlang)":e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
+})}
+$('locBtn').onclick=()=>locate().then(p=>map.setView([p.lat,p.lon],16)).catch(e=>hint('Joylashuv olinmadi: '+e.message,6000));
+
+// ================= qidiruv (Photon) =================
+function placeName(p){const a=p.properties||{};const street=[a.street,a.housenumber].filter(Boolean).join(' ');
+ const title=a.name||street||a.district||a.city||'Belgilangan joy';
+ const sub=[a.name&&street?street:'',a.district,a.city||a.county].filter(x=>x&&x!==title).join(', ');return {title,sub}}
+async function photon(q){
+ const c=map.getCenter();
+ const r=await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=7&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
+ if(!r.ok)throw new Error('HTTP '+r.status);return (await r.json()).features||[];
+}
+async function reverseName(lat,lon){
+ try{const r=await fetch(`${PHOTON}/reverse?lat=${lat}&lon=${lon}&limit=1`);const j=await r.json();const f=j.features&&j.features[0];
+  if(!f)return null;const n=placeName(f);return n.title+(n.sub&&n.title!==n.sub?', '+n.sub.split(', ')[0]:'')}catch(e){return null}
+}
+function makeSearch(inp,list,onPick,extra){
+ let t,items=[],act=-1;
+ const close=()=>{list.hidden=true;act=-1};
+ const draw=()=>{list.innerHTML=items.map((it,i)=>`<li data-i="${i}" class="${i===act?'act':''}">${esc(it.title)}${it.sub?`<small>${esc(it.sub)}</small>`:''}</li>`).join('');list.hidden=!items.length};
+ inp.addEventListener('input',()=>{clearTimeout(t);const q=inp.value.trim();
+  if(q.length<3){items=extra?extra(q):[];draw();return}
+  t=setTimeout(async()=>{try{const fs=await photon(q);if(inp.value.trim()!==q)return;
+   items=(extra?extra(q):[]).concat(fs.map(f=>{const n=placeName(f);return {...n,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}}));
+   if(!items.length)items=[{title:'Hech narsa topilmadi',sub:'Boshqacha yozib ko\'ring yoki xaritadan belgilang',none:true}];draw()}
+  catch(e){items=[{title:'Qidiruv ishlamadi',sub:e.message,none:true}];draw()}},350)});
+ inp.addEventListener('focus',()=>{if(extra&&!inp.value.trim()){items=extra('');draw()}});
+ inp.addEventListener('keydown',e=>{if(list.hidden)return;
+  if(e.key==='ArrowDown'){act=Math.min(items.length-1,act+1);draw();e.preventDefault()}
+  else if(e.key==='ArrowUp'){act=Math.max(0,act-1);draw();e.preventDefault()}
+  else if(e.key==='Enter'){const it=items[act<0?0:act];if(it&&!it.none){inp.value=it.me?'':it.title;onPick(it);close();inp.blur()}e.preventDefault()}
+  else if(e.key==='Escape')close()});
+ list.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;const it=items[+li.dataset.i];e.preventDefault();if(it&&!it.none){inp.value=it.me?'':it.title;onPick(it);close();inp.blur()}});
+ inp.addEventListener('blur',()=>setTimeout(close,150));
+}
+// Qidiruv tarixi (2GIS'dagi kabi: maydonni bosganda oxirgi joylar chiqadi)
+function addRecent(it){if(it.me||it.none)return;st.recent=[{title:it.title,sub:it.sub||'',lat:it.lat,lon:it.lon,recent:true}].concat((st.recent||[]).filter(r=>r.title!==it.title)).slice(0,8);save()}
+const recentOpt=q=>(st.recent||[]).filter(r=>!q||r.title.toLowerCase().includes(q.toLowerCase())).map(r=>({...r,sub:(r.sub?r.sub+' · ':'')+'yaqinda'}));
+const meOption=q=>("mening joylashuvim".startsWith(q.toLowerCase())?[{title:'Mening joylashuvim',sub:'GPS orqali',me:true}]:[]).concat(recentOpt(q));
+makeSearch($('fFrom'),$('sFrom'),it=>{addRecent(it);st.from=it.me?null:{lat:it.lat,lon:it.lon,name:it.title};changed();if(!it.me)map.panTo([it.lat,it.lon]);if(st.tab==='ab'&&st.to)buildRoute()},meOption);
+makeSearch($('fTo'),$('sTo'),it=>{addRecent(it);clearCats();if(st.tab==='multi'){st.end={type:'custom',lat:it.lat,lon:it.lon,name:it.title}}else st.to={lat:it.lat,lon:it.lon,name:it.title};changed();map.panTo([it.lat,it.lon]);if(st.tab==='ab')buildRoute()},recentOpt);
+makeSearch($('fAdd'),$('sAdd'),it=>{addRecent(it);st.points.push({id:++uid,name:it.title,lat:it.lat,lon:it.lon});$('fAdd').value='';changed();map.panTo([it.lat,it.lon])},recentOpt);
+
+// Kategoriya bo'yicha yaqin joylar (OpenStreetMap, Overpass)
+const CATS=[['Ovqat','nwr["amenity"~"^(restaurant|cafe|fast_food)$"]'],['Dorixona','nwr["amenity"="pharmacy"]'],["Yoqilg'i",'nwr["amenity"="fuel"]'],['Bankomat','nwr["amenity"="atm"]'],
+ ['Masjid','nwr["amenity"="place_of_worship"]["religion"="muslim"]'],['Bozor','nwr["amenity"="marketplace"]'],['Supermarket','nwr["shop"~"^(supermarket|convenience)$"]'],
+ ['Mehmonxona','nwr["tourism"="hotel"]'],['Avtoservis','nwr["shop"~"^(car_repair|tyres|car_parts)$"]'],["To'xtash joyi",'nwr["amenity"="parking"]']];
+$('cats').innerHTML=CATS.map((c,i)=>`<button data-c="${i}">${esc(c[0])}</button>`).join('');
+let catOn=-1;
+function clearCats(){catLayer.clearLayers();$('sTo').hidden=true;catOn=-1;document.querySelectorAll('#cats button').forEach(b=>b.classList.remove('on'))}
+$('cats').onclick=async e=>{const i=e.target.dataset.c;if(i==null)return;if(+i===catOn){clearCats();return}
+ clearCats();catOn=+i;e.target.classList.add('on');
+ const c=myPos&&map.getBounds().contains([myPos.lat,myPos.lon])?myPos:{lat:map.getCenter().lat,lon:map.getCenter().lng};
+ const list=$('sTo');list.hidden=false;list.innerHTML='<li>Qidirilmoqda…</li>';
+ let els=[];
+ for(const r of [2500,8000]){try{
+  const q=`[out:json][timeout:20];(${CATS[i][1]}(around:${r},${c.lat.toFixed(5)},${c.lon.toFixed(5)}););out center 60;`;
+  const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+  els=(await res.json()).elements||[];}catch(err){list.innerHTML='<li>Qidiruv ishlamadi, keyinroq urinib ko\'ring</li>';return}
+  if(els.length>=3)break}
+ if(catOn!==+i)return;
+ const items=els.map(el=>{const lat=el.lat??(el.center&&el.center.lat),lon=el.lon??(el.center&&el.center.lon),t=el.tags||{};
+  return {title:t.name||t['name:uz']||t['name:ru']||CATS[i][0],sub:[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' '),lat,lon,d:hav(c,{lat,lon})}}).filter(x=>x.lat!=null).sort((a,b)=>a.d-b.d).slice(0,30);
+ if(!items.length){list.innerHTML='<li>Yaqin atrofda topilmadi</li>';return}
+ const pickIt=it=>{addRecent(it);clearCats();st.to={lat:it.lat,lon:it.lon,name:it.title};changed();buildRoute()};
+ list.innerHTML=items.map((it,k)=>`<li data-k="${k}">${esc(it.title)}<span class="dist">${fmtD(it.d)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:''}</li>`).join('');
+ list.onmousedown=ev=>{const li=ev.target.closest('li[data-k]');if(li){ev.preventDefault();pickIt(items[+li.dataset.k])}};
+ items.forEach(it=>L.circleMarker([it.lat,it.lon],{radius:7,color:'#fff',weight:2,fillColor:'#f59e0b',fillOpacity:1}).bindTooltip(esc(it.title)).on('click',()=>pickIt(it)).addTo(catLayer));
+ const b=L.latLngBounds(items.map(x=>[x.lat,x.lon]));b.extend([c.lat,c.lon]);map.fitBounds(b,{padding:[40,40]});
+};
+
+// ================= panel holati va chizish =================
+function render(){
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===st.tab));
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));
+ document.querySelectorAll('#crit button').forEach(b=>b.classList.toggle('on',b.dataset.c===st.crit));
+ const multi=st.tab==='multi';
+ $('multiBox').hidden=!multi;$('mTransit').hidden=multi;if(multi&&st.mode==='transit')st.mode='car';$('toRow').hidden=multi;$('abTools').hidden=multi;
+ if(document.activeElement!==$('fFrom'))$('fFrom').value=st.from?st.from.name:'';
+ if(document.activeElement!==$('fTo'))$('fTo').value=st.to?st.to.name:'';
+ $('voiceSel').value=st.voice;$('themeSel').value=st.theme||'auto';$('cats').hidden=multi;
+ // markerlar
+ ptLayer.clearLayers();
+ const done=R&&R.done||new Set();
+ if(st.from)L.marker([st.from.lat,st.from.lon],{icon:icon('A','#16a34a'),draggable:true}).bindTooltip(esc(st.from.name)).on('dragend',e=>{const p=e.target.getLatLng();st.from={lat:p.lat,lon:p.lng,name:'Belgilangan joy'};nameLater(st.from);changed()}).addTo(ptLayer);
+ if(!multi&&st.to)L.marker([st.to.lat,st.to.lon],{icon:icon('B','#dc2626'),draggable:true}).bindTooltip(esc(st.to.name)).on('dragend',e=>{const p=e.target.getLatLng();st.to={lat:p.lat,lon:p.lng,name:'Belgilangan joy'};nameLater(st.to);changed();buildRoute()}).addTo(ptLayer);
+ if(multi){
+  const ordIdx=new Map();if(R&&R.multi)R.seq.forEach((p,i)=>{if(p.id)ordIdx.set(p.id,i)});
+  st.points.forEach((p,i)=>{const isEnd=st.end.type==='point'&&st.end.id===p.id;
+   const lab=isEnd?'B':ordIdx.has(p.id)?ordIdx.get(p.id):i+1;
+   L.marker([p.lat,p.lon],{icon:icon(lab,isEnd?'#dc2626':'#0b63ce',done.has(p.id)?'done':''),draggable:true}).bindTooltip(esc(p.name))
+    .on('dragend',e=>{const q=e.target.getLatLng();p.lat=q.lat;p.lon=q.lng;nameLater(p);changed()}).addTo(ptLayer)});
+  if(st.end.type==='custom')L.marker([st.end.lat,st.end.lon],{icon:icon('B','#dc2626')}).bindTooltip(esc(st.end.name||'Tugash')).addTo(ptLayer);
+  $('cnt').textContent=st.points.length;
+  $('pts').innerHTML=st.points.map((p,i)=>{const isEnd=st.end.type==='point'&&st.end.id===p.id;
+   return `<li><span class="num" style="${isEnd?'background:var(--end)':''}">${isEnd?'B':i+1}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><button class="sm" data-end="${p.id}" title="Oxirgi qilib belgilash">Oxirgi</button><button class="sm" data-del="${p.id}" aria-label="O'chirish">✕</button></li>`}).join('');
+  const opts=[['none','— tanlang —'],['loop','Boshlanishga qaytish'],['custom',st.end.type==='custom'?'Boshqa joy: '+(st.end.name||''):'Boshqa joy (qidiruv yoki xarita)']].concat(st.points.map(p=>['p:'+p.id,p.name]));
+  $('endSel').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  $('endSel').value=st.end.type==='point'?'p:'+st.end.id:st.end.type;
+ }
+ save();
+}
+function changed(){ // ma'lumot o'zgardi: eski marshrut endi to'g'ri emas
+ if(R&&!navOn){R=null;routeLayer.clearLayers();$('res').hidden=true;$('legend').style.display='none'}
+ render();
+}
+const nameQueue=[];let naming=false;
+function nameLater(obj){nameQueue.push(obj);if(!naming)(async()=>{naming=true;while(nameQueue.length){const o=nameQueue.shift();const n=await reverseName(o.lat,o.lon);if(n){o.name=n;render()}await sleep(400)}naming=false})()}
+
+document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.tab;if(t&&t!==st.tab){st.tab=t;R=null;routeLayer.clearLayers();$('res').hidden=true;$('legend').style.display='none';render();if(t==='multi'&&st.points.length)fit()}};
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==st.mode){if(st.tab==='ab'&&R&&R.cmp&&R.cmp.res[m]){switchMode(m);return}st.mode=m;const had=R;changed();if(had&&st.tab==='ab')buildRoute()}};
+$('crit').onclick=e=>{const c=e.target.dataset.c;if(c){st.crit=c;changed()}};
+$('swap').onclick=()=>{const a=st.from,b=st.to;if(!b)return;st.to=a||null;st.from=b;if(!a&&myPos)st.to={...myPos,name:'Mening joylashuvim'};changed();if(st.to)buildRoute()};
+$('voiceSel').onchange=e=>{st.voice=e.target.value;save();voiceInfo()};
+$('themeSel').onchange=e=>{st.theme=e.target.value;save();applyTheme()};
+
+function setPick(m){pick=pick===m?null:m;
+ ['pickFrom','pickTo','bAdd'].forEach(id=>$(id).classList.toggle('on',(pick==='from'&&id==='pickFrom')||(pick==='to'&&id==='pickTo')||(pick==='point'&&id==='bAdd')));
+ hint({from:'Boshlanish nuqtasini xaritada bosing',to:'Borish joyini xaritada bosing',point:"Joylarni xaritada bosib qo'shing. Tugatish uchun \"Xaritada belgilash\" tugmasini yana bosing"}[pick]||'');
+ map.getContainer().style.cursor=pick?'crosshair':'';
+ if(pick&&innerWidth<=760)setSheet('peek');
+}
+$('pickFrom').onclick=()=>setPick('from');$('pickTo').onclick=()=>setPick(st.tab==='multi'?'end':'to');$('bAdd').onclick=()=>setPick('point');
+map.on('click',e=>{if(!pick)return;const pk=pick,o={lat:e.latlng.lat,lon:e.latlng.lng,name:'Belgilangan joy'};
+ if(pick==='from'){st.from=o;setPick(null)}
+ else if(pick==='to'){st.to=o;setPick(null)}
+ else if(pick==='end'){st.end={type:'custom',...o};setPick(null)}
+ else if(pick==='point'){o.id=++uid;o.name='Joy '+(st.points.length+1);st.points.push(o)}
+ nameLater(pk==='end'?st.end:o);changed();
+ if(st.tab==='ab'&&st.to&&(pk==='from'||pk==='to'))buildRoute();
+});
+$('pts').onclick=e=>{const d=e.target.dataset;
+ if(d.del){const id=+d.del;st.points=st.points.filter(p=>p.id!==id);if(st.end.type==='point'&&st.end.id===id)st.end={type:'none'};changed()}
+ if(d.end){st.end={type:'point',id:+d.end};changed()}};
+$('endSel').onchange=e=>{const v=e.target.value;
+ if(v.startsWith('p:'))st.end={type:'point',id:+v.slice(2)};else if(v==='custom'){if(st.end.type!=='custom'){setPick('end');return}}else st.end={type:v};changed()};
+$('bClear').onclick=()=>{st.points=[];if(st.end.type==='point')st.end={type:'none'};changed()};
+
+// ================= fayl / matn / integratsiya =================
+function parsePoints(text){
+ text=text.trim();const out=[];
+ if(text.startsWith('{')||text.startsWith('[')){
+  const j=JSON.parse(text);const arr=j.type==='FeatureCollection'?j.features:Array.isArray(j)?j:(j.points||[]);
+  arr.forEach((f,i)=>{
+   if(f&&f.type==='Feature'&&f.geometry&&f.geometry.type==='Point'){const [lon,lat]=f.geometry.coordinates;out.push({name:(f.properties&&(f.properties.name||f.properties.nomi))||'Joy '+(i+1),lat:+lat,lon:+lon})}
+   else if(f){out.push({name:f.name||f.nomi||'Joy '+(i+1),lat:+(f.lat??f.latitude??f.kenglik),lon:+(f.lon??f.lng??f.longitude??f.uzunlik)})}});
+ }else text.split(/\r?\n/).forEach(line=>{
+  if(!line.trim())return;const sep=line.includes('\t')?'\t':line.includes(';')?';':',';
+  const c=line.split(sep).map(s=>s.trim().replace(/^"|"$/g,''));const nums=c.map(x=>x!==''&&isFinite(+x));
+  const k=nums.findIndex((v,i)=>v&&nums[i+1]);if(k<0)return;
+  out.push({lat:+c[k],lon:+c[k+1],name:c.filter((_,i)=>i!==k&&i!==k+1).join(' ')||'Joy '+(out.length+1)})});
+ const ok=out.filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180);
+ ok.forEach(p=>{if(p.lat>50&&p.lon<50){const t=p.lat;p.lat=p.lon;p.lon=t}});return ok;
+}
+function addPoints(list){
+ if(!list.length){$('loadErr').textContent='Koordinatali joy topilmadi. Format: nomi,kenglik,uzunlik';return}
+ $('loadErr').textContent='';list.forEach(p=>st.points.push({id:++uid,name:String(p.name).slice(0,80),lat:p.lat,lon:p.lon}));changed();fit();
+}
+function fit(){const ll=st.points.map(p=>[p.lat,p.lon]);if(st.from)ll.push([st.from.lat,st.from.lon]);if(ll.length)map.fitBounds(ll,{padding:[40,40]})}
+$('bFile').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{addPoints(parsePoints(t))}catch(err){$('loadErr').textContent='Faylni o\'qib bo\'lmadi: '+err.message}});e.target.value=''};
+$('bPaste').onclick=()=>{$('pasteBox').hidden=false;$('pasteTxt').focus()};
+$('bPasteNo').onclick=()=>{$('pasteBox').hidden=true};
+$('bPasteOk').onclick=()=>{try{addPoints(parsePoints($('pasteTxt').value));$('pasteBox').hidden=true;$('pasteTxt').value=''}catch(err){$('loadErr').textContent='Matnni o\'qib bo\'lmadi: '+err.message}};
+const DEMO=[['Amir Temur xiyoboni',41.3111,69.2797],['Mustaqillik maydoni',41.3133,69.2733],['Chorsu bozori',41.3264,69.2353],['Hazrati Imom majmuasi',41.3385,69.2400],['Toshkent teleminorasi',41.3456,69.2853],['Minor masjidi',41.3389,69.2795],['Magic City',41.3036,69.2457],['Oloy bozori',41.3195,69.2885],['Navoiy teatri',41.3060,69.2700],['Mega Planet',41.3675,69.2890],["Temir yo'l vokzali",41.2920,69.2870],['Toshkent aeroporti',41.2579,69.2812],["Botanika bog'i",41.3440,69.3290],['Samarqand Darvoza',41.3180,69.2290],["Ko'kaldosh madrasasi",41.3257,69.2373],['Tashkent City Mall',41.3150,69.2470],['Kosmonavtlar metro',41.3060,69.2860],['Sergeli',41.2270,69.2190],['Chilonzor metro',41.2750,69.2040],["Qo'yliq bozori",41.2410,69.3360]];
+$('bDemo').onclick=()=>addPoints(DEMO.map(([name,lat,lon])=>({name,lat,lon})));
+
+// ================= OSRM =================
+async function getJSON(url){const r=await fetch(url);const j=await r.json().catch(()=>null);
+ if(!r.ok||!j||j.code!=='Ok')throw new Error((j&&(j.message||j.code))||('HTTP '+r.status));return j}
+const cstr=ps=>ps.map(p=>(+p.lon).toFixed(6)+','+(+p.lat).toFixed(6)).join(';');
+function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lon-a.lon)*t;const x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const status=t=>{$('spin').textContent=t};
+// Bir vaqtda bir nechta so'rov (bepul serverni ortiqcha yuklamaslik uchun 6 tagacha)
+async function pool(tasks,limit,onDone){let i=0,done=0;const out=new Array(tasks.length);
+ await Promise.all([...Array(Math.min(limit,tasks.length))].map(async()=>{while(i<tasks.length){const k=i++;out[k]=await tasks[k]();onDone&&onDone(++done,tasks.length)}}));return out}
+// Masofalar keshi: bir xil joylar uchun qayta so'ramaymiz (masalan tugash nuqtasini o'zgartirganda)
+const MCACHE=new Map();const ckey=(m,a,b)=>m+'|'+(+a.lon).toFixed(5)+','+(+a.lat).toFixed(5)+'>'+(+b.lon).toFixed(5)+','+(+b.lat).toFixed(5);
+// Joylarni xaritada yaqinlari bo'yicha 50 tadan guruhlarga bo'lamiz
+function kdSplit(ps,idx){if(idx.length<=50)return[idx];
+ let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const i of idx){a=Math.min(a,ps[i].lat);b=Math.max(b,ps[i].lat);c=Math.min(c,ps[i].lon);d=Math.max(d,ps[i].lon)}
+ const byLat=(b-a)>(d-c)*Math.cos(a*Math.PI/180);const s=idx.slice().sort((x,y)=>byLat?ps[x].lat-ps[y].lat:ps[x].lon-ps[y].lon);
+ const h=s.length>>1;return kdSplit(ps,s.slice(0,h)).concat(kdSplit(ps,s.slice(h)))}
+function bbox(ps,I){let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const i of I){a=Math.min(a,ps[i].lat);b=Math.max(b,ps[i].lat);c=Math.min(c,ps[i].lon);d=Math.max(d,ps[i].lon)}return {a,b,c,d}}
+function bboxGap(p,q){const dy=Math.max(0,p.a-q.b,q.a-p.b)*110574,dx=Math.max(0,p.c-q.d,q.c-p.d)*111320*Math.cos(p.a*Math.PI/180);return Math.hypot(dx,dy)}
+async function matrix(ps){
+ const n=ps.length,mode=st.mode,D=ps.map(()=>new Array(n).fill(null)),T=ps.map(()=>new Array(n).fill(null));
+ // keshdan
+ let need=false;for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j){D[i][j]=0;T[i][j]=0;continue}const c=MCACHE.get(ckey(mode,ps[i],ps[j]));if(c){D[i][j]=c[0];T[i][j]=c[1]}else need=true}
+ let fails=0;
+ if(need){
+  const all=[...Array(n)].map((_,i)=>i),blocks=n<=100?[all]:kdSplit(ps,all),bb=blocks.map(I=>bbox(ps,I));
+  // Uzoqdagi guruhlar orasidagi masofani so'ramaymiz: optimal marshrut ular orasidan deyarli o'tmaydi, taxminiy hisoblanadi
+  const R={car:4000,bike:3000,foot:1500}[mode],tasks=[];
+  // Har bir guruh uchun: o'zi va yaqin guruhlardagi joylar; bitta so'rovda 100 tagacha nuqta
+  blocks.forEach((I,a)=>{
+   let tg=[];blocks.forEach((J,b)=>{if(a===b||bboxGap(bb[a],bb[b])<=R)tg=tg.concat(J)});
+   tg=tg.filter(j=>I.some(i=>i!==j&&D[i][j]==null));if(!tg.length)return;
+   const room=Math.max(10,100-I.length);
+   for(let k=0;k<tg.length;k+=room){const Jc=tg.slice(k,k+room);
+    tasks.push(async()=>{
+     const idx=[...new Set(I.concat(Jc))],pos=new Map(idx.map((v,x)=>[v,x]));
+     const q=`&sources=${I.map(i=>pos.get(i)).join(';')}&destinations=${Jc.map(j=>pos.get(j)).join(';')}`;
+     try{const j=await getJSON(`${OSRM[mode]}/table/v1/driving/${cstr(idx.map(i=>ps[i]))}?annotations=duration,distance${q}`);
+      I.forEach((i,x)=>Jc.forEach((jj,y)=>{const d=j.distances[x][y],t=j.durations[x][y];if(d!=null&&t!=null&&i!==jj){D[i][jj]=d;T[i][jj]=t;MCACHE.set(ckey(mode,ps[i],ps[jj]),[d,t])}}));
+     }catch(e){fails++}
+    })}
+  });
+  await pool(tasks,6,(k,t)=>status(t>1?`Masofalar olinmoqda: ${k}/${t}`:'Masofalar olinmoqda…'));
+ }
+ // qolgan juftliklar: to'g'ri chiziq masofasini real yo'llardan olingan nisbat bilan to'g'rilaymiz
+ const rd=[],rt=[];for(let i=0;i<n&&rd.length<4000;i++)for(let j=0;j<n;j++){if(D[i][j]!=null&&i!==j){const h=hav(ps[i],ps[j]);if(h>300){rd.push(D[i][j]/h);rt.push(T[i][j]/h)}}}
+ const med=a=>a.length?a.sort((x,y)=>x-y)[a.length>>1]:null;
+ const kD=med(rd)||1.35,kT=med(rt)||1.35/({foot:1.3,car:9,bike:4}[mode]);let est=0;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(D[i][j]==null){const h=hav(ps[i],ps[j]);D[i][j]=h*kD;T[i][j]=h*kT;est++}
+ return {M:st.crit==='distance'?D:T,approx:fails>0};
+}
+async function route(ps,mode,extra){
+ const CH=50,parts=[];for(let i=0;i<ps.length-1;i+=CH-1)parts.push(ps.slice(i,i+CH));
+ const res=await pool(parts.map(part=>()=>getJSON(`${OSRM[mode||st.mode]}/route/v1/driving/${cstr(part)}?overview=full&geometries=geojson&steps=true&annotations=maxspeed${extra||''}`)),4,
+  (k,t)=>{if(t>1)status(`Yo'l chizilmoqda: ${k}/${t}`)});
+ let legs=[],coords=[],wps=[],speeds=[],dist=0,dur=0;
+ res.forEach((j,i)=>{const r=j.routes[0];legs=legs.concat(r.legs);
+  const c=r.geometry.coordinates;if(i&&coords.length){coords.pop()}coords=coords.concat(c);
+  const sp=[];r.legs.forEach(l=>{const m=l.annotation&&l.annotation.maxspeed;if(m)sp.push(...m)});
+  const segs=c.length-1;while(sp.length<segs)sp.push(null);speeds=speeds.concat(sp.slice(0,segs));
+  dist+=r.distance;dur+=r.duration;wps=wps.concat((i?j.waypoints.slice(1):j.waypoints).map(w=>w.location))});
+ return {legs,coords,wps,speeds,dist,dur};
+}
+
+// ================= optimallash =================
+function pathCost(M,p){let c=0;for(let i=0;i<p.length-1;i++)c+=M[p[i]][p[i+1]];return c}
+function heldKarp(M,s,e,mid){
+ const k=mid.length,N=1<<k,dp=new Float64Array(N*k).fill(Infinity),par=new Int16Array(N*k).fill(-1);
+ for(let j=0;j<k;j++)dp[(1<<j)*k+j]=M[s][mid[j]];
+ for(let m=1;m<N;m++)for(let j=0;j<k;j++){const v=dp[m*k+j];if(!(m&(1<<j))||v===Infinity)continue;
+  for(let n=0;n<k;n++){if(m&(1<<n))continue;const nm=m|(1<<n),c=v+M[mid[j]][mid[n]];if(c<dp[nm*k+n]){dp[nm*k+n]=c;par[nm*k+n]=j}}}
+ let best=Infinity,bj=-1;const full=N-1;
+ for(let j=0;j<k;j++){const c=dp[full*k+j]+M[mid[j]][e];if(c<best){best=c;bj=j}}
+ const ord=[];let m=full,j=bj;while(j>=0){ord.push(mid[j]);const pj=par[m*k+j];m&=~(1<<j);j=pj}
+ return [s,...ord.reverse(),e];
+}
+function improve(M,p,deadline){
+ const L=p.length,fw=new Float64Array(L),bw=new Float64Array(L);
+ const prefix=()=>{for(let k=1;k<L;k++){fw[k]=fw[k-1]+M[p[k-1]][p[k]];bw[k]=bw[k-1]+M[p[k]][p[k-1]]}};
+ let better=true;
+ while(better&&performance.now()<deadline){better=false;prefix();
+  for(let i=1;i<L-2;i++){const a=p[i-1],pi=p[i];
+   for(let j=i+1;j<L-1;j++){const pj=p[j],b=p[j+1];
+    const d=M[a][pj]+(bw[j]-bw[i])+M[pi][b]-(M[a][pi]+(fw[j]-fw[i])+M[pj][b]);
+    if(d<-1e-7){const seg=p.slice(i,j+1).reverse();for(let k=0;k<seg.length;k++)p[i+k]=seg[k];better=true;prefix();break}}}
+  for(let len=1;len<=3;len++)for(let i=1;i+len<L;i++){
+   const a=p[i-1],s0=p[i],s1=p[i+len-1],b=p[i+len],gain=M[a][s0]+M[s1][b]-M[a][b];let bestD=-1e-7,bk=-1;
+   for(let k=0;k<L-1;k++){if(k>=i-1&&k<=i+len-1)continue;const c=p[k],d=p[k+1];const dd=M[c][s0]+M[s1][d]-M[c][d]-gain;if(dd<bestD){bestD=dd;bk=k}}
+   if(bk>=0){const seg=p.splice(i,len);p.splice(bk<i?bk+1:bk+1-len,0,...seg);better=true}}
+ }
+ return p;
+}
+function heuristic(M,s,e,mid){
+ const n=mid.length,deadline=performance.now()+(n<100?3000:n<400?8000:15000),runs=n<=30?30:n<=100?10:n<=300?4:2;let best=null,bc=Infinity;
+ for(let r=0;r<runs&&(r===0||performance.now()<deadline);r++){
+  let left=mid.slice(),p=[s],cur=s;
+  if(r>0){const f=left.splice(Math.floor(Math.random()*left.length),1)[0];p.push(f);cur=f}
+  while(left.length){let bi=0;for(let i=1;i<left.length;i++)if(M[cur][left[i]]<M[cur][left[bi]])bi=i;cur=left.splice(bi,1)[0];p.push(cur)}
+  p.push(e);p=improve(M,p,deadline);const c=pathCost(M,p);if(c<bc){bc=c;best=p}}
+ return best;
+}
+function solve(M,s,e,mid){if(!mid.length)return[s,e];return mid.length<=12?heldKarp(M,s,e,mid):heuristic(M,s,e,mid)}
+
+// ================= jamoat transporti (brauzerda, serversiz) =================
+// Ma'lumot: data/transit.js (opendata.tashkent.uz yo'nalish chiziqlari va bekatlari, 2024-09-13);
+// metro stansiyalari OpenStreetMap'dan (Overpass), ishlamasa bekat nomlaridan taxminiy.
+// Taxminlar: avtobus o'rtacha 17 km/soat, oraliq 12 daq; metro 36 km/soat, oraliq 6 daq (halqa 12 daq).
+const TP={walk:1.2,detour:1.25,access:1200,xfer:400,busV:4.7,busDwell:15,metroV:10,metroDwell:30,hwBus:720,hwMetro:360,hwRing:720,board:60};
+const TCOL={walk:'#7c3aed',bus:'#16a34a'};
+let TN=null,tnLoading=null;
+function decodePl(str){const out=[];let i=0,lat=0,lon=0;while(i<str.length){for(const k of [0,1]){let b,sh=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const v=r&1?~(r>>1):r>>1;if(k===0)lat+=v;else lon+=v}out.push([lat/1e5,lon/1e5])}return out}
+const XK=Math.cos(41.3*Math.PI/180)*111320,YK=110574;
+const dxy=(a,b)=>Math.hypot((a[0]-b[0])*YK,(a[1]-b[1])*XK);
+function cumL(pts){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+dxy(pts[i-1],pts[i]));return c}
+function projOn(pts,cum,p){let best=Infinity,al=0;for(let i=0;i<pts.length-1;i++){const ax=pts[i][1]*XK,ay=pts[i][0]*YK,dx=pts[i+1][1]*XK-ax,dy=pts[i+1][0]*YK-ay,l2=dx*dx+dy*dy,px=p[1]*XK,py=p[0]*YK;
+ let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(px-ax-t*dx,py-ay-t*dy);if(d<best){best=d;al=cum[i]+t*Math.sqrt(l2)}}return {d:best,a:al}}
+function sliceL(pts,cum,a0,a1){const out=[];const at=a=>{let i=0;while(i<cum.length-2&&cum[i+1]<a)i++;const t=cum[i+1]>cum[i]?(a-cum[i])/(cum[i+1]-cum[i]):0;return [pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]};
+ out.push(at(a0));for(let i=0;i<pts.length;i++)if(cum[i]>a0&&cum[i]<a1)out.push(pts[i]);out.push(at(a1));return out}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('fayl topilmadi: '+src));document.head.appendChild(s)})}
+async function metroStations(){
+ try{const c=JSON.parse(localStorage.getItem('nav_metro')||'null');if(c&&Date.now()-c.t<30*864e5&&c.list.length>20)return {list:c.list,osm:true}}catch(e){}
+ try{const q='[out:json][timeout:15];(node["station"="subway"](41.1,69.0,41.5,69.5);node["railway"="station"]["subway"="yes"](41.1,69.0,41.5,69.5););out;';
+  const ctl=new AbortController();setTimeout(()=>ctl.abort(),9000);
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+  const list=((await r.json()).elements||[]).map(e=>[e.lat,e.lon,(e.tags&&(e.tags['name:uz']||e.tags.name))||'Metro']);
+  if(list.length>20){try{localStorage.setItem('nav_metro',JSON.stringify({t:Date.now(),list}))}catch(e){}return {list,osm:true}}
+ }catch(e){}
+ return {list:window.TRANSIT.mstations.map(([a,b,n])=>[a/1e5,b/1e5,n]),osm:false};
+}
+function loadTransit(){
+ if(TN)return Promise.resolve(TN);if(tnLoading)return tnLoading;
+ tnLoading=(async()=>{
+  if(!window.TRANSIT)await loadScript('data/transit.js');
+  const T=window.TRANSIT,stops=T.stops.map(([a,b,n])=>({lat:a/1e5,lon:b/1e5,name:n})),routes=[];
+  T.routes.forEach(r=>{const g=decodePl(r.g);routes.push({type:'bus',n:r.n,nm:r.nm,g,cum:cumL(g),st:r.st,a:r.a,hw:TP.hwBus})});
+  // metro
+  const ms=await metroStations();
+  T.metro.forEach(l=>{const g=decodePl(l.g),cum=cumL(g),ring=/Halqa/.test(l.nm);
+   let on=[];ms.list.forEach(([lat,lon,name])=>{const p=projOn(g,cum,[lat,lon]);if(p.d>350)return;
+    // eng yaqin liniyaga tegishli bo'lsin
+    const others=T.metro.filter(o=>o!==l).map(o=>{const og=o._g||(o._g=decodePl(o.g)),oc=o._c||(o._c=cumL(og));return projOn(og,oc,[lat,lon]).d});
+    if(others.some(d=>d<p.d-30))return;on.push({lat,lon,name,a:p.a})});
+   on.sort((x,y)=>x.a-y.a);const ded=[];on.forEach(s=>{const l2=ded[ded.length-1];if(l2&&(s.a-l2.a<250||(s.name===l2.name&&s.a-l2.a<600)))return;ded.push(s)});
+   if(ded.length<2)return;
+   const ids=ded.map(s=>{stops.push({lat:s.lat,lon:s.lon,name:s.name.replace(/\s*metro(si)?\s*$/i,''),metro:true,line:l.nm});return stops.length-1});
+   const mk=(order)=>({type:'metro',n:l.nm,nm:l.nm,color:l.c,g,cum,st:order.map(i=>ids[i]),a:order.map(i=>ded[i].a),hw:ring?TP.hwRing:TP.hwMetro,rev:order[0]>order[1]});
+   const fw=ded.map((_,i)=>i);routes.push(mk(fw),mk(fw.slice().reverse()));
+  });
+  // har bir yo'nalish uchun bekatlar orasidagi vaqt
+  routes.forEach(r=>{const rev=r.rev;r.t=[];for(let i=0;i<r.st.length-1;i++){const d=Math.abs(r.a[i+1]-r.a[i]);r.t.push(r.type==='metro'?d/TP.metroV+TP.metroDwell:d/TP.busV+TP.busDwell)}});
+  // bekat -> yo'nalishlar
+  const sr=stops.map(()=>[]);let off=stops.length;routes.forEach((r,ri)=>{r.off=off;off+=r.st.length;r.st.forEach((s,i)=>sr[s].push(ri,i))});
+  // piyoda o'tish uchun to'r (grid)
+  const G=new Map(),cell=300,key=(x,y)=>x+':'+y;stops.forEach((s,i)=>{const k=key(Math.floor(s.lon*XK/cell),Math.floor(s.lat*YK/cell));if(!G.has(k))G.set(k,[]);G.get(k).push(i)});
+  const near=(p,r)=>{const gx=Math.floor(p.lon*XK/cell),gy=Math.floor(p.lat*YK/cell),n=Math.ceil(r/cell),out=[];for(let x=gx-n;x<=gx+n;x++)for(let y=gy-n;y<=gy+n;y++){const a=G.get(key(x,y));if(a)for(const i of a){const d=dxy([p.lat,p.lon],[stops[i].lat,stops[i].lon]);if(d<=r)out.push([i,d])}}return out};
+  const nb=stops.map((s,si)=>near(s,TP.xfer).filter(([i])=>i!==si));
+  TN={stops,routes,sr,nb,near,N:off,metroOsm:ms.osm,date:T.date};return TN;
+ })();
+ tnLoading.catch(()=>{tnLoading=null});return tnLoading;
+}
+const wT=d=>d*TP.detour/TP.walk;
+// Dijkstra: tugunlar = bekatlar + (yo'nalish, bekat) "safar" tugunlari + boshlanish + manzil
+function tSearch(A,B,o){
+ const T=TN,N=T.N,O=N,Dn=N+1,cost=new Float64Array(N+2).fill(Infinity),pred=new Int32Array(N+2).fill(-1);
+ const heap=[];const push=(n,c)=>{heap.push([c,n]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+ const relax=(n,c,p)=>{if(c<cost[n]){cost[n]=c;pred[n]=p;push(n,c)}};
+ const destStops=new Map(T.near(B,TP.access).map(([i,d])=>[i,d]));
+ cost[O]=0;push(O,0);
+ relax(Dn,o.walkW*wT(hav(A,B)),O);
+ T.near(A,TP.access).forEach(([i,d])=>relax(i,o.walkW*wT(d),O));
+ const ridx=n=>{let lo=0,hi=T.routes.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(T.routes[m].off<=n)lo=m;else hi=m-1}return lo};
+ while(heap.length){const [c,n]=pop();if(c>cost[n])continue;if(n===Dn)break;
+  if(n<T.stops.length){const sr=T.sr[n];
+   for(let k=0;k<sr.length;k+=2){const r=T.routes[sr[k]],i=sr[k+1];if(i>=r.st.length-1)continue;if(o.metroOnly&&r.type!=='metro')continue;
+    relax(r.off+i,c+r.hw/2+TP.board+o.xferPen+(o.avoid.has(sr[k])?900:0),n)}
+   for(const [j,d] of T.nb[n])relax(j,c+o.walkW*wT(d),n);
+   if(destStops.has(n))relax(Dn,c+o.walkW*wT(destStops.get(n)),n);
+  }else if(n<N){const ri=ridx(n),r=T.routes[ri],i=n-r.off;
+   if(i<r.st.length-1)relax(n+1,c+r.t[i],n);
+   if(i>0)relax(r.st[i],c,n);
+  }
+ }
+ if(pred[Dn]<0)return null;
+ const path=[];for(let n=Dn;n>=0;n=pred[n]){path.push(n);if(n===O)break}path.reverse();
+ // safar qismlariga ajratish
+ const legs=[];let prevPt=A,prevName='Boshlanish';
+ const pt=s=>({lat:T.stops[s].lat,lon:T.stops[s].lon});
+ for(let k=1;k<path.length;k++){const n=path[k];
+  if(n>=T.stops.length&&n<N){const ri=ridx(n),r=T.routes[ri];let i0=n-r.off,k2=k;while(k2+1<path.length&&path[k2+1]===path[k2]+1&&path[k2+1]<N&&ridx(path[k2+1])===ri)k2++;
+   const i1=path[k2]-r.off;let t=0;for(let i=i0;i<i1;i++)t+=r.t[i];
+   legs.push({type:r.type,ri,r,i0,i1,wait:r.hw/2,time:t,nStops:i1-i0,from:T.stops[r.st[i0]],to:T.stops[r.st[i1]],geom:sliceL(r.g,r.cum,Math.min(r.a[i0],r.a[i1]),Math.max(r.a[i0],r.a[i1]))});
+   if(r.rev)legs[legs.length-1].geom.reverse();
+   prevPt=pt(r.st[i1]);k=k2;
+  }else if(n<T.stops.length||n===Dn){const to=n===Dn?B:pt(n);if(n<T.stops.length&&path[k-1]>=T.stops.length&&path[k-1]<N)continue;
+   const d=hav(prevPt,to);const last=legs[legs.length-1];
+   if(last&&last.type==='walk'){last.dist+=d;last.time+=wT(d);last.pts.push([to.lat,to.lon]);last.to=n===Dn?{name:'Manzil'}:T.stops[n]}
+   else if(d>5)legs.push({type:'walk',dist:d,time:wT(d),pts:[[prevPt.lat,prevPt.lon],[to.lat,to.lon]],to:n===Dn?{name:'Manzil'}:T.stops[n]});
+   prevPt=to}
+ }
+ const rides=legs.filter(l=>l.type!=='walk');
+ const total=legs.reduce((s,l)=>s+l.time+(l.wait||0),0),walk=legs.filter(l=>l.type==='walk').reduce((s,l)=>s+l.dist,0);
+ return {legs,total,walk,transfers:Math.max(0,rides.length-1),sig:rides.map(l=>l.ri).join(','),rides:rides.map(l=>l.ri)};
+}
+const TFILTERS=[['all','Hammasi'],['metro','Faqat metro'],['lesswalk','Kamroq piyoda'],['lessxfer',"Kamroq o'tkazish"]];
+function transitPlan(A,B,filter){
+ const base={walkW:filter==='lesswalk'?2.5:1.3,xferPen:filter==='lessxfer'?600:120,metroOnly:filter==='metro',avoid:new Set()};
+ const its=[],seen=new Set();
+ for(let k=0;k<4&&its.length<3;k++){const it=tSearch(A,B,base);if(!it)break;
+  if(!it.rides.length&&it.total>2400)break; // faqat piyoda va 40 daqiqadan uzoq: transport variant emas
+  if(!seen.has(it.sig)){seen.add(it.sig);its.push(it)}
+  if(!it.rides.length)break;it.rides.forEach(r=>base.avoid.add(r))}
+ its.sort((a,b)=>a.total-b.total);return its;
+}
+function legBadge(l){if(l.type==='walk')return `<span class="tb walk">piyoda ${Math.max(1,Math.round(l.time/60))}</span>`;
+ if(l.type==='bus')return `<span class="tb bus">${esc(l.r.n)}</span>`;return `<span class="tb metro" style="background:${l.r.color}">M</span>`}
+function itText(l){
+ if(l.type==='walk')return `Piyoda ${fmtD(l.dist)} (${fmtT(l.time)})`+(l.to&&l.to.name&&l.to.name!=='Manzil'?` — «${l.to.name}»${l.to.metro?' metro':' bekati'}gacha`:' — manzilgacha');
+ const dirName=l.r.type==='metro'?T_last(l):T_last(l);
+ if(l.type==='bus')return `${esc(l.r.n)}-avtobus, «${dirName}» tomonga: ${l.nStops} bekat, ${fmtT(l.time)} (kutish ~${fmtT(l.wait)}). «${l.to.name}» bekatida tushing`;
+ return `Metro, ${l.r.nm}, «${dirName}» tomonga: ${l.nStops} bekat, ${fmtT(l.time)} (kutish ~${fmtT(l.wait)}). «${l.to.name}» stansiyasida tushing`;
+}
+function T_last(l){return TN.stops[l.r.st[l.r.st.length-1]].name}
+
+// ================= marshrut tuzish =================
+const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1).replace('.',',')+' km':Math.round(m/10)*10+' m';
+const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m>=60?Math.floor(m/60)+' soat '+(m%60)+' daq':m+' daq'};
+const fmtClock=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+async function startPoint(){
+ if(st.from)return {...st.from};
+ status('Joylashuvingiz aniqlanmoqda…');const p=await locate();return {lat:p.lat,lon:p.lon,name:'Mening joylashuvim',me:true};
+}
+let building=false;
+async function buildRoute(){
+ if(building)return;$('routeErr').textContent='';
+ const multi=st.tab==='multi';
+ if(!multi&&!st.to){$('routeErr').textContent='Qayerga borishni kiriting yoki xaritadan tanlang.';return}
+ building=true;$('bRoute').disabled=true;$('spin').style.display='block';
+ try{
+  const A=await startPoint();
+  let seq,saveTxt='',approx=false;
+  if(!multi)seq=[A,{...st.to}];
+  else{
+   let endPt=null,mids=st.points.slice();
+   if(st.end.type==='point'){endPt=st.points.find(p=>p.id===st.end.id);mids=mids.filter(p=>p.id!==st.end.id)}
+   else if(st.end.type==='custom')endPt={name:st.end.name||'Tugash nuqtasi',lat:st.end.lat,lon:st.end.lon};
+   else if(st.end.type==='loop')endPt={...A,name:'Boshlanishga qaytish',me:false};
+   else if(mids.length){ // tugash tanlanmagan: eng uzoqdagi joy bilan tugatamiz
+    let far=0;mids.forEach((p,i)=>{if(hav(A,p)>hav(A,mids[far]))far=i});endPt=mids.splice(far,1)[0];
+    saveTxt='Tugash nuqtasi tanlanmagani uchun eng uzoqdagi joy oxirgi qilindi. ';}
+   if(!endPt)throw new Error('kamida bitta joy qo\'shing');
+   const all=[A,...mids,endPt];let order=all.map((_,i)=>i);
+   if(mids.length>1){
+    const mx=await matrix(all);approx=mx.approx;status('Eng yaxshi tartib hisoblanmoqda…');await sleep(20);
+    order=solve(mx.M,0,all.length-1,mids.map((_,i)=>i+1));
+    const naive=pathCost(mx.M,all.map((_,i)=>i)),opt=pathCost(mx.M,order);
+    if(naive>opt+1)saveTxt+=`Ro'yxatdagi tartibga nisbatan ${st.crit==='distance'?fmtD(naive-opt):fmtT(naive-opt)} tejaldi (${Math.round((1-opt/naive)*100)}%).`;
+   }
+   seq=order.map(i=>all[i]);
+  }
+  if(!multi&&st.mode==='transit'){
+   status('Transport yo\'nalishlari yuklanmoqda…');await loadTransit();
+   const res=transitRes(seq);if(!res.its.length)throw new Error("yaqin atrofda mos transport topilmadi");
+   R=makeTR(seq,res);R.cmp={seq,res:{transit:res}};compare(R.cmp);drawResult(true);if(innerWidth<=760)setSheet('half');return}
+  status("Yo'l chizilmoqda…");
+  const r=await route(seq);
+  R=makeR(seq,r,multi);R.note=saveTxt+(approx?' Diqqat: ayrim masofalar taxminiy hisoblandi (server javob bermadi).':'');
+  if(!multi){R.cmp={seq,res:{[st.mode]:r}};compare(R.cmp)}
+  drawResult(true);
+  if(innerWidth<=760)setSheet('half');
+ }catch(e){$('routeErr').textContent='Marshrut tuzilmadi: '+e.message+(/fetch|HTTP|Failed/i.test(e.message)?". Internetni tekshiring yoki birozdan so'ng qayta urinib ko'ring.":'')}
+ finally{building=false;$('bRoute').disabled=false;$('spin').style.display='none'}
+}
+$('bRoute').onclick=buildRoute;
+
+// Marshrutni navigatsiya uchun tayyorlash: geometriya bo'yicha masofalar, har bir manyovr qayerda
+function proj(lat0){const k=Math.cos(lat0*Math.PI/180)*111320;return (lon,lat)=>[lon*k,lat*110574]}
+// 2GIS kabi: boshqa transport turlarida ham vaqtni bir vaqtda hisoblaymiz
+function compare(cmp){['car','foot','bike','transit'].forEach(m=>{if(cmp.res[m])return;cmp.res[m]='…';
+ (m==='transit'?loadTransit().then(()=>transitRes(cmp.seq)):route(cmp.seq,m)).then(r=>{cmp.res[m]=r&&(!r.transit||r.its.length)?r:null}).catch(()=>{cmp.res[m]=null}).finally(()=>{if(R&&R.cmp===cmp)drawCmp()})})}
+let tFilter='all';
+function transitRes(seq){const its=transitPlan(seq[0],seq[1],tFilter);return {transit:true,its,dur:its.length?its[0].total:0,filter:tFilter}}
+function makeTR(seq,res){return {transit:true,seq,res,its:res.its,sel:0,mode:'transit',multi:false,done:new Set(),r:{wps:[],legs:[]}}}
+function switchMode(m){const cmp=R.cmp,r=cmp.res[m];if(!r||r==='…')return;st.mode=m;R=r.transit?makeTR(cmp.seq,r):makeR(cmp.seq,r,false);R.cmp=cmp;drawResult(true);render()}
+function drawCmp(){const box=$('cmp');if(!R||!R.cmp){box.hidden=true;return}box.hidden=false;
+ box.innerHTML=[['car','Avtomobil'],['transit','Transport'],['foot','Piyoda'],['bike','Velosiped']].map(([m,t])=>{const r=R.cmp.res[m];
+  return `<button data-m="${m}" class="${m===R.mode?'on':''}"><b>${r&&r!=='…'?fmtT(r.dur):r==='…'?'…':'—'}</b>${t}</button>`}).join('')}
+$('cmp').onclick=e=>{const b=e.target.closest('button');if(b)switchMode(b.dataset.m)};
+function makeR(seq,r,multi){
+ const c=r.coords,P=proj(c[0][1]),xy=c.map(([x,y])=>P(x,y)),cum=[0];
+ for(let i=1;i<xy.length;i++)cum.push(cum[i-1]+Math.hypot(xy[i][0]-xy[i-1][0],xy[i][1]-xy[i-1][1]));
+ const steps=[];let j=0;
+ r.legs.forEach((leg,li)=>leg.steps.forEach(s=>{
+  const [mx,my]=P(s.maneuver.location[0],s.maneuver.location[1]);let bj=j,bd=Infinity;
+  for(let k=j;k<Math.min(xy.length,j+5000);k++){const d=Math.hypot(xy[k][0]-mx,xy[k][1]-my);if(d<bd){bd=d;bj=k}if(d<0.5)break}
+  j=bj;steps.push({s,leg:li,at:cum[bj]});
+ }));
+ const legEnd=r.legs.map((_,li)=>{const a=steps.filter(x=>x.leg===li&&x.s.maneuver.type==='arrive').pop();return a?a.at:cum[cum.length-1]});
+ return {seq,r,multi,xy,cum,P,steps,legEnd,total:cum[cum.length-1],done:new Set(),mode:st.mode};
+}
+
+const MOD={left:'chapga',right:"o'ngga",'slight left':'biroz chapga','slight right':"biroz o'ngga",'sharp left':'keskin chapga','sharp right':"keskin o'ngga",straight:"to'g'riga",uturn:'ortga qayrilib'};
+const MODRU={left:'налево',right:'направо','slight left':'плавно налево','slight right':'плавно направо','sharp left':'резко налево','sharp right':'резко направо',straight:'прямо',uturn:'развернитесь'};
+function stepText(s,seq,leg,lang){
+ const m=s.maneuver,ru=lang==='ru',dir=(ru?MODRU:MOD)[m.modifier]||'',road=s.name?(ru?` на ${s.name}`:` — ${s.name}`):'';
+ const name=seq[leg+1]?seq[leg+1].name:'';
+ if(ru)switch(m.type){
+  case 'depart':return 'Начните движение'+road;
+  case 'arrive':return 'Вы прибыли: '+name;
+  case 'roundabout':case 'rotary':return `На круговом движении ${m.exit||''}-й съезд`+road;
+  case 'fork':return `На развилке держитесь ${dir}`+road;
+  case 'end of road':return `В конце дороги поверните ${dir}`+road;
+  case 'continue':case 'new name':return (m.modifier==='straight'||!dir?'Продолжайте прямо':'Держитесь '+dir)+road;
+  default:return (m.modifier==='uturn'?'Развернитесь':dir?'Поверните '+dir:'Продолжайте')+road;
+ }
+ switch(m.type){
+  case 'depart':return "Yo'lga chiqing"+road;
+  case 'arrive':return 'Yetib keldingiz: '+name;
+  case 'roundabout':case 'rotary':return `Aylanma yo'lga kiring, ${m.exit||''}-chiqishdan chiqing`+road;
+  case 'fork':return `Ayrilishda ${dir} yuring`+road;
+  case 'end of road':return `Yo'l oxirida ${dir} buriling`+road;
+  case 'merge':return `Asosiy yo'lga qo'shiling`+road;
+  case 'on ramp':case 'off ramp':return `Burilish yo'liga ${dir} chiqing`+road;
+  case 'continue':case 'new name':return (m.modifier==='straight'||!dir?"To'g'riga davom eting":`${dir[0].toUpperCase()+dir.slice(1)} davom eting`)+road;
+  default:return (m.modifier==='uturn'?'Ortga qayriling':dir?`${dir[0].toUpperCase()+dir.slice(1)} buriling`:'Davom eting')+road;
+ }
+}
+function drawTransit(fitIt){
+ const it=R.its[R.sel],seq=R.seq;routeLayer.clearLayers();const all=[];
+ it.legs.forEach(l=>{
+  if(l.type==='walk'){L.polyline(l.pts,{color:TCOL.walk,weight:5,dashArray:'2 9',lineCap:'round'}).bindTooltip(itText(l)).addTo(routeLayer);all.push(...l.pts)}
+  else{const col=l.type==='bus'?TCOL.bus:l.r.color;
+   L.polyline(l.geom,{color:'#fff',weight:10,opacity:.9}).addTo(routeLayer);
+   L.polyline(l.geom,{color:col,weight:6}).bindTooltip(itText(l)).addTo(routeLayer);all.push(...l.geom);
+   [[l.from,'Chiqish'],[l.to,'Tushish']].forEach(([s,t])=>L.circleMarker([s.lat,s.lon],{radius:6,color:col,weight:3,fillColor:'#fff',fillOpacity:1}).bindTooltip(`${t}: ${esc(s.name)}`).addTo(routeLayer))}});
+ const last=seq[1];L.marker([last.lat,last.lon],{icon:icon('B','#dc2626'),zIndexOffset:600}).bindTooltip(esc(last.name)).addTo(routeLayer);
+ if(seq[0].me)L.marker([seq[0].lat,seq[0].lon],{icon:icon('A','#16a34a'),zIndexOffset:400}).addTo(routeLayer);
+ if(fitIt&&all.length)map.fitBounds(L.latLngBounds(all),{paddingTopLeft:innerWidth>760?[430,30]:[20,20],paddingBottomRight:innerWidth>760?[30,30]:[20,innerHeight*.5]});
+ const types=new Set(it.legs.map(l=>l.type==='metro'?'metro:'+l.r.nm+':'+l.r.color:l.type));
+ $('legend').innerHTML=[...types].map(t=>{const [k,nm,c]=t.split(':');return k==='walk'?`<div><i style="border-top-color:${TCOL.walk};border-top-style:dotted"></i>Piyoda</div>`:k==='bus'?`<div><i style="border-top-color:${TCOL.bus}"></i>Avtobus</div>`:`<div><i style="border-top-color:${c}"></i>Metro: ${esc(nm)}</div>`}).join('');
+ $('legend').style.display='block';
+ $('res').hidden=false;$('rDist').textContent=fmtD(it.legs.reduce((s,l)=>s+(l.dist||(l.geom?cumL(l.geom).pop():0)),0));$('rTime').textContent=fmtT(it.total);$('rEta').textContent=fmtClock(it.total);
+ $('rSave').textContent='';$('segbar').hidden=true;$('bGo').hidden=true;$('bSim').parentNode.hidden=true;$('rOrder').innerHTML='';$('rSteps').closest('details').hidden=true;
+ drawCmp();$('tBox').hidden=false;
+ $('tFilt').innerHTML=TFILTERS.map(([k,t])=>`<button data-f="${k}" class="${k===R.res.filter?'on':''}">${t}</button>`).join('');
+ $('its').innerHTML=R.its.map((x,i)=>`<button class="itc ${i===R.sel?'on':''}" data-i="${i}"><div class="top"><b>${fmtT(x.total)}</b><span class="meta">${fmtClock(x.total)} da yetasiz</span></div>
+  <div class="meta">${x.transfers?x.transfers+" o'tkazish":"o'tkazishsiz"} · piyoda ${fmtD(x.walk)}</div>
+  <div class="chain">${x.legs.map(legBadge).join('<i>›</i>')}</div></button>`).join('');
+ $('isteps').innerHTML=it.legs.map(l=>`<li>${itText(l)}</li>`).join('');
+ $('tNote').textContent=`Yo'nalishlar va bekatlar: opendata.tashkent.uz (${TN.date}). Metro stansiyalari: ${TN.metroOsm?'OpenStreetMap':'bekat nomlaridan taxminiy'}. Vaqt taxminiy: avtobus oralig'i ~12 daq, metro ~6 daq deb olingan, jadval va tirbandlik hisobga olinmagan.`;
+ const ll=p=>(+p.lat).toFixed(6)+','+(+p.lon).toFixed(6);
+ $('lYandex').href='https://yandex.uz/maps/?rtext='+seq.map(ll).join('~')+'&rtt=mt';
+ $('lGoogle').href=`https://www.google.com/maps/dir/?api=1&origin=${ll(seq[0])}&destination=${ll(last)}&travelmode=transit`;
+}
+$('its').onclick=e=>{const b=e.target.closest('.itc');if(!b||!R||!R.transit)return;R.sel=+b.dataset.i;drawTransit(true)};
+$('tFilt').onclick=e=>{const k=e.target.dataset.f;if(!k||!R||!R.transit)return;tFilter=k;const res=transitRes(R.seq);
+ if(!res.its.length){$('routeErr').textContent='Bu filtr bilan yo\'l topilmadi';return}$('routeErr').textContent='';R.cmp.res.transit=res;const cmp=R.cmp;R=makeTR(R.seq,res);R.cmp=cmp;drawTransit(true)};
+function drawResult(fitIt){
+ if(!R)return;
+ $('tBox').hidden=!R.transit;$('bGo').hidden=!!R.transit;$('bSim').parentNode.hidden=!!R.transit;$('rSteps').closest('details').hidden=!!R.transit;
+ if(R.transit)return drawTransit(fitIt);
+ const {seq,r}=R;
+ routeLayer.clearLayers();
+ const col=COLOR[R.mode];
+ L.polyline(r.coords.map(([x,y])=>[y,x]),{color:'#fff',weight:10,opacity:.9}).addTo(routeLayer);
+ const line=L.polyline(r.coords.map(([x,y])=>[y,x]),{color:col,weight:6,opacity:.95}).addTo(routeLayer);
+ // yo'ldan nuqtagacha piyoda qism (avtomobil/velosiped yo'li nuqtaning o'ziga yetmasa)
+ let walkParts=false;
+ seq.forEach((p,i)=>{const w=r.wps[i];if(!w)return;const d=hav(p,{lat:w[1],lon:w[0]});
+  if(d>15){walkParts=walkParts||R.mode!=='foot';L.polyline([[w[1],w[0]],[p.lat,p.lon]],{color:COLOR.foot,weight:4,dashArray:'2 8',lineCap:'round'}).bindTooltip(`Piyoda ${fmtD(d)}`).addTo(routeLayer)}});
+ if(R.multi)seq.forEach((p,i)=>{if(i===0||i===seq.length-1)return;
+  L.marker([p.lat,p.lon],{icon:icon(i,'#0b63ce',R.done.has(p.id||'i'+i)?'done':''),zIndexOffset:500}).bindTooltip(`${i}. ${esc(p.name)}`).addTo(routeLayer)});
+ const last=seq[seq.length-1];L.marker([last.lat,last.lon],{icon:icon('B','#dc2626'),zIndexOffset:600}).bindTooltip(esc(last.name)).addTo(routeLayer);
+ if(seq[0].me)L.marker([seq[0].lat,seq[0].lon],{icon:icon('A','#16a34a'),zIndexOffset:400}).addTo(routeLayer);
+ if(R.multi)ptLayer.clearLayers();
+ if(fitIt)map.fitBounds(line.getBounds(),{paddingTopLeft:innerWidth>760?[430,30]:[20,20],paddingBottomRight:innerWidth>760?[30,30]:[20,innerHeight*.5]});
+ // izoh
+ const lg=[[col,{car:'Avtomobil',foot:'Piyoda',bike:'Velosiped'}[R.mode],'solid']];
+ if(walkParts)lg.push([COLOR.foot,"Piyoda (yo'ldan joygacha)",'dotted']);
+ $('legend').innerHTML=lg.map(([c,t,s])=>`<div><i style="border-top-color:${c};border-top-style:${s}"></i>${esc(t)}</div>`).join('');
+ $('legend').style.display='block';
+ // panel
+ $('res').hidden=false;$('rDist').textContent=fmtD(r.dist);$('rTime').textContent=fmtT(r.dur);$('rEta').textContent=fmtClock(r.dur);
+ $('rSave').textContent=R.note||'';
+ drawCmp();
+ // marshrut qismlari chizig'i: piyoda → transport → piyoda
+ if(!R.multi){const w0=r.wps[0]?hav(seq[0],{lat:r.wps[0][1],lon:r.wps[0][0]}):0,w1=r.wps[1]?hav(last,{lat:r.wps[1][1],lon:r.wps[1][0]}):0;
+  const parts=[];if(R.mode!=='foot'&&w0>15)parts.push(['piyoda',w0/1.3,COLOR.foot]);
+  parts.push([{car:'avtomobil',foot:'piyoda',bike:'velosiped'}[R.mode],r.dur,col]);
+  if(R.mode!=='foot'&&w1>15)parts.push(['piyoda',w1/1.3,COLOR.foot]);
+  $('segbar').innerHTML=parts.map(([t,sec,c])=>`<span>${t} ${fmtT(sec)}</span><div style="flex:${Math.max(sec,60)};background:${c}"></div>`).join('');$('segbar').hidden=false}
+ else $('segbar').hidden=true;
+ let acc=0;
+ $('rOrder').innerHTML=R.multi?seq.map((p,i)=>{if(i>0)acc+=r.legs[i-1].duration;const key=p.id||'i'+i;
+  const lab=i===0?'A':i===seq.length-1?'B':i,col2=i===0?'#16a34a':i===seq.length-1?'#dc2626':'#0b63ce',dn=R.done.has(key);
+  return `<li class="${dn?'done':''}">${i>0?`<input type="checkbox" data-k="${esc(key)}" ${dn?'checked':''} aria-label="Bajarildi">`:''}<span class="num" style="background:${col2}">${lab}</span>${esc(p.name)}<small>${i?'+'+fmtT(acc):'start'}</small></li>`}).join(''):'';
+ const lang=voiceLang();
+ $('rSteps').innerHTML=R.steps.filter(x=>x.s.maneuver.type!=='depart'||x.leg===0).map(x=>`<li>${esc(stepText(x.s,seq,x.leg,'uz'))} <small>(${fmtD(x.s.distance)})</small></li>`).join('');
+ const ll=p=>(+p.lat).toFixed(6)+','+(+p.lon).toFixed(6);
+ $('lYandex').href='https://yandex.uz/maps/?rtext='+seq.map(ll).join('~')+'&rtt='+({foot:'pd',car:'auto',bike:'bc'}[R.mode]);
+ const g=seq.slice(1,-1).slice(0,9).map(ll).join('|');
+ $('lGoogle').href=`https://www.google.com/maps/dir/?api=1&origin=${ll(seq[0])}&destination=${ll(last)}&travelmode=${{foot:'walking',car:'driving',bike:'bicycling'}[R.mode]}`+(g?'&waypoints='+encodeURIComponent(g):'');
+}
+$('rOrder').onchange=e=>{const k=e.target.dataset.k;if(!k||!R)return;const key=isNaN(+k)?k:+k;e.target.checked?R.done.add(key):R.done.delete(key);drawResult(false)};
+
+// ================= ovoz =================
+let voices=[];
+function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){voices=[]}voiceInfo()}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function findVoice(l){return voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(l))}
+function voiceLang(){if(st.voice==='uz'||st.voice==='ru')return st.voice;return findVoice('uz')?'uz':findVoice('ru')?'ru':'uz'}
+function voiceInfo(){
+ if(!('speechSynthesis' in window)){$('voiceInfo').textContent="Bu brauzerda ovoz yo'q";return}
+ const uz=findVoice('uz'),ru=findVoice('ru');
+ $('voiceInfo').textContent=uz?"O'zbekcha ovoz topildi":ru?"O'zbekcha ovoz yo'q, ruscha ishlatiladi":'Ovozlar yuklanmoqda…';
+}
+let muted=false;
+function speak(text,lang){
+ if(st.voice==='off'||muted||!('speechSynthesis' in window))return;
+ try{const u=new SpeechSynthesisUtterance(text);const v=findVoice(lang);if(v)u.voice=v;u.lang=lang==='ru'?'ru-RU':'uz-UZ';u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+function distPhrase(d,lang){
+ const r=d>=1000?(Math.round(d/100)/10).toString().replace('.',','):String(d>=300?Math.round(d/100)*100:Math.round(d/10)*10);
+ if(lang==='ru')return d>=1000?`Через ${r} километра`:`Через ${r} метров`;
+ return d>=1000?`${r} kilometrdan keyin`:`${r} metrdan keyin`;
+}
+$('bVoiceTest').onclick=()=>{const l=voiceLang();const was=muted;muted=false;speak(l==='ru'?'Через 200 метров поверните направо':"200 metrdan keyin o'ngga buriling",l);muted=was};
+
+// ================= navigatsiya =================
+let watchId=null,simT=null,nav={},wakeLock=null;
+const ARR={foot:25,bike:30,car:45},OFF={foot:35,bike:45,car:60};
+const ANN={car:[800,300,60],bike:[300,100,30],foot:[150,50,15]};
+function arrowSvg(m){
+ if(!m)return '';
+ if(m.type==='arrive')return '<circle cx="24" cy="24" r="14" fill="#fff"/><circle cx="24" cy="24" r="6" fill="#0f3d75"/>';
+ if(m.type==='roundabout'||m.type==='rotary')return '<circle cx="24" cy="22" r="9" fill="none" stroke="#fff" stroke-width="4"/><path d="M24 44V31" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M30 8l4 6-7 1" fill="#fff"/>';
+ const ang={straight:0,'slight right':40,right:90,'sharp right':135,uturn:180,'sharp left':-135,left:-90,'slight left':-40}[m.modifier]||0;
+ return `<g transform="rotate(${ang} 24 26)"><path d="M24 44V12" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M12 20L24 6l12 14z" fill="#fff"/></g>`;
+}
+function laneSvg(l){const ind=(l.indications||['straight'])[0];
+ const ang={straight:0,none:0,'slight right':35,right:80,'sharp right':120,uturn:180,'sharp left':-120,left:-80,'slight left':-35}[ind]||0;
+ const c=l.valid?'#fff':'#58739a';return `<span><svg width="22" height="26" viewBox="0 0 22 26"><g transform="rotate(${ang} 11 16)"><path d="M11 25V7" stroke="${c}" stroke-width="3" stroke-linecap="round"/><path d="M5 11l6-8 6 8z" fill="${c}"/></g></svg></span>`}
+async function startNav(sim){
+ if(!R)return;navOn=true;document.body.classList.add('nav');
+ nav={stepIdx:-1,ann:{},off:0,lastReroute:0,along:0,lastIdx:0,sim};
+ muted=false;$('nVoice').textContent='🔊';
+ try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+ const lang=voiceLang();speak(lang==='ru'?'Маршрут построен. Поехали.':"Marshrut tayyor. Yo'lga chiqamiz.",lang);
+ drawResult(false);updateNavUI(null);
+ if(sim)startSim();
+ else if(navigator.geolocation)watchId=navigator.geolocation.watchPosition(p=>onPos(p.coords.latitude,p.coords.longitude,p.coords.heading,p.coords.speed),
+  e=>{$('nMsg').textContent='GPS xatosi: '+e.message},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+}
+function stopNav(){
+ navOn=false;document.body.classList.remove('nav');
+ if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(simT);simT=null;
+ try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
+ try{speechSynthesis.cancel()}catch(e){}
+ if(R){drawResult(true)}render();if(R&&R.multi)drawResult(false);
+}
+$('bGo').onclick=()=>startNav(false);
+$('bSim').onclick=()=>startNav(true);
+$('nStop').onclick=stopNav;
+$('nVoice').onclick=()=>{muted=!muted;$('nVoice').textContent=muted?'🔇':'🔊';if(muted)try{speechSynthesis.cancel()}catch(e){}};
+
+function nextStopIdx(){ // keyingi bajarilmagan to'xtash (seq indeksi)
+ for(let i=1;i<R.seq.length;i++){const k=R.seq[i].id||'i'+i;if(!R.done.has(k))return i}return -1}
+$('nDone').onclick=()=>{const i=nextStopIdx();if(i<0)return;R.done.add(R.seq[i].id||'i'+i);drawResult(false);
+ if(nextStopIdx()<0){finish();return}
+ if(R.multi&&nav.pos)reroute(nav.pos,true)};
+
+function onPos(lat,lon,heading,speed){
+ if(!navOn||!R)return;
+ const now=Date.now();if((speed==null||isNaN(speed))&&nav.pos&&nav.t)speed=hav(nav.pos,{lat,lon})/Math.max(.5,(now-nav.t)/1000);nav.t=now;
+ nav.pos={lat,lon};myPos={lat,lon};
+ // marshrutga proyeksiya
+ const [px,py]=R.P(lon,lat),xy=R.xy;let best=Infinity,bi=0,bt=0;
+ const from=Math.max(0,nav.lastIdx-30),to=Math.min(xy.length-1,nav.lastIdx+400);
+ const scan=(a,b)=>{for(let i=a;i<b;i++){const [x1,y1]=xy[i],[x2,y2]=xy[i+1],dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy;
+  let t=l2?((px-x1)*dx+(py-y1)*dy)/l2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(px-x1-t*dx,py-y1-t*dy);if(d<best){best=d;bi=i;bt=t}}};
+ scan(from,to);if(best>OFF[R.mode])scan(0,xy.length-1);
+ nav.lastIdx=bi;nav.along=R.cum[bi]+(R.cum[bi+1]-R.cum[bi])*bt;
+ let hd=heading;if((hd==null||isNaN(hd))&&xy[bi+1]){hd=Math.atan2(xy[bi+1][0]-xy[bi][0],xy[bi+1][1]-xy[bi][1])*180/Math.PI}
+ setMe(lat,lon,hd);showSpeed(speed,R.r.speeds&&R.r.speeds[bi]);map.setView([lat,lon],Math.max(map.getZoom(),R.mode==='car'?16:17),{animate:true});
+ // yetib kelish
+ const ni=nextStopIdx();
+ if(ni>0){const s=R.seq[ni];if(hav({lat,lon},s)<ARR[R.mode]||(nav.along>=R.legEnd[ni-1]-5&&hav({lat,lon},s)<ARR[R.mode]*3)){
+  R.done.add(s.id||'i'+ni);drawResult(false);const lang=voiceLang();
+  if(nextStopIdx()<0){finish();return}
+  speak((lang==='ru'?'Вы прибыли: ':'Yetib keldingiz: ')+s.name,lang);$('nMsg').textContent='Yetib keldingiz: '+s.name;
+ }}
+ // yo'ldan chiqish
+ if(best>OFF[R.mode]){if(++nav.off>=3&&Date.now()-nav.lastReroute>15000)reroute({lat,lon})}else nav.off=0;
+ updateNavUI({lat,lon});
+}
+function showSpeed(v,lim){const kmh=v!=null&&!isNaN(v)?Math.round(v*3.6):0;$('spCur').textContent=kmh;
+ const ok=lim&&lim.speed&&R.mode!=='foot';const L=ok?(lim.unit==='mph'?Math.round(lim.speed*1.609):lim.speed):null;
+ $('spLim').style.display=L?'block':'none';if(L)$('spLim').textContent=L;$('spCur').classList.toggle('over',!!L&&kmh>L+5)}
+function updateNavUI(pos){
+ if(!R)return;const lang=voiceLang();
+ const k=R.steps.findIndex(x=>x.at>nav.along+8&&x.s.maneuver.type!=='depart');
+ const st0=R.steps[k];
+ if(st0){const d=st0.at-nav.along;
+  $('mIcon').innerHTML=arrowSvg(st0.s.maneuver);$('mDist').textContent=fmtD(d);$('mText').textContent=stepText(st0.s,R.seq,st0.leg,'uz');
+  const ln=st0.s.intersections&&st0.s.intersections[0]&&st0.s.intersections[0].lanes;
+  if(ln&&ln.length>1&&d<1200){$('mLanes').style.display='flex';$('mLanes').innerHTML=ln.map(l=>laneSvg(l)).join('')}else $('mLanes').style.display='none';
+  const nx=R.steps[k+1];if(nx&&nx.at-st0.at<150&&nx.s.maneuver.type!=='arrive'){$('mThen').style.display='block';$('mThen').textContent='Keyin: '+stepText(nx.s,R.seq,nx.leg,'uz')}else $('mThen').style.display='none';
+  // ovozli e'lon
+  if(pos){const th=ANN[R.mode];nav.ann[k]=nav.ann[k]||{};
+   for(let t=0;t<th.length;t++){if(d<=th[t]&&!nav.ann[k][t]&&(t===th.length-1||d>th[t+1])){
+    for(let u=0;u<=t;u++)nav.ann[k][u]=1;
+    const last=t===th.length-1,arr=st0.s.maneuver.type==='arrive',nm=R.seq[st0.leg+1]?R.seq[st0.leg+1].name:'';
+    const txt=arr&&!last?(lang==='ru'?'вы прибудете: ':'manzil: ')+nm:stepText(st0.s,R.seq,st0.leg,lang);
+    speak(last?txt:distPhrase(d,lang)+(lang==='ru'?', ':' ')+txt.charAt(0).toLowerCase()+txt.slice(1),lang);break}}}
+ }
+ const left=Math.max(0,R.total-nav.along),frac=R.total?left/R.total:0,tleft=R.r.dur*frac;
+ $('nLeft').textContent=fmtD(left);$('nTime').textContent=fmtT(tleft);$('nEta').textContent=fmtClock(tleft);
+ const ni=nextStopIdx();
+ if(ni>0){$('nNext').style.display='flex';$('nNum').textContent=ni===R.seq.length-1?'B':ni;$('nName').textContent=R.seq[ni].name;$('nDone').hidden=!R.multi}
+ else $('nNext').style.display='none';
+}
+async function reroute(pos,silent){
+ nav.lastReroute=Date.now();nav.off=0;const lang=voiceLang();
+ if(!silent){$('nMsg').textContent="Yo'ldan chiqdingiz. Marshrut qayta hisoblanmoqda…";speak(lang==='ru'?'Перестраиваю маршрут':'Marshrut qayta hisoblanmoqda',lang)}
+ try{
+  const rest=R.seq.filter((p,i)=>i>0&&!R.done.has(p.id||'i'+i));if(!rest.length)return;
+  const multi=R.multi,note=R.note;
+  const seq=[{lat:pos.lat,lon:pos.lon,name:'Joriy joy'},...rest];
+  const r=await route(seq,R.mode);
+  // bajarilganlarni yangi marshrutda ham saqlash uchun kalitlarni moslaymiz
+  const nr=makeR(seq,r,multi);nr.note=note;
+  R=nr;nav.lastIdx=0;nav.along=0;nav.ann={};
+  seq.forEach((p,i)=>{if(i>0&&!p.id){p.id='r'+i+'_'+Date.now()}});
+  drawResult(false);$('nMsg').textContent='';
+ }catch(e){$('nMsg').textContent='Qayta hisoblab bo\'lmadi: '+e.message}
+}
+function finish(){
+ const lang=voiceLang();speak(lang==='ru'?'Вы прибыли в пункт назначения':'Manzilga yetib keldingiz',lang);
+ $('mIcon').innerHTML=arrowSvg({type:'arrive'});$('mDist').textContent='Yetib keldingiz';$('mText').textContent=R.seq[R.seq.length-1].name;
+ $('nMsg').textContent='Marshrut tugadi.';clearInterval(simT);simT=null;if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+ updateNavUI(null);
+}
+// Sinov rejimi: marshrut bo'ylab o'zi yuradi (tezlik 3 baravar)
+function startSim(){
+ let dist=0;const v={car:12,bike:5,foot:1.5}[R.mode]*3;
+ simT=setInterval(()=>{
+  if(!R)return;dist+=v;const c=R.cum;if(dist>=R.total){dist=R.total}
+  let i=0;while(i<c.length-2&&c[i+1]<dist)i++;const t=c[i+1]>c[i]?(dist-c[i])/(c[i+1]-c[i]):0;
+  const [x1,y1]=R.r.coords[i],[x2,y2]=R.r.coords[Math.min(i+1,c.length-1)];
+  const lat=y1+(y2-y1)*t,lon=x1+(x2-x1)*t;onPos(lat,lon,null,v/3);
+  if(dist>=R.total&&navOn&&nextStopIdx()>0){const s=R.seq[nextStopIdx()];onPos(s.lat,s.lon,null)}
+  if(nav.along<1&&dist>50)dist=0; // qayta hisoblangandan keyin boshidan
+ },1000);
+}
+
+// ================= mobil panel =================
+const panel=$('panel');
+const SH={peek:'150px',half:'48vh',full:'88vh'};let sheet='half';
+function setSheet(s){sheet=s;document.documentElement.style.setProperty('--sh',SH[s])}
+setSheet('half');
+(()=>{let y0=null,h0=0;const h=$('handle');
+ h.addEventListener('pointerdown',e=>{y0=e.clientY;h0=panel.getBoundingClientRect().height;panel.classList.add('drag');h.setPointerCapture(e.pointerId)});
+ h.addEventListener('pointermove',e=>{if(y0==null)return;const nh=Math.max(120,Math.min(innerHeight*.92,h0+(y0-e.clientY)));document.documentElement.style.setProperty('--sh',nh+'px')});
+ h.addEventListener('pointerup',e=>{if(y0==null)return;panel.classList.remove('drag');const dy=y0-e.clientY;y0=null;
+  if(Math.abs(dy)<6){setSheet(sheet==='peek'?'half':sheet==='half'?'full':'peek');return}
+  const nh=panel.getBoundingClientRect().height,c=[['peek',150],['half',innerHeight*.48],['full',innerHeight*.88]];
+  c.sort((a,b)=>Math.abs(a[1]-nh)-Math.abs(b[1]-nh));setSheet(c[0][0])});
+})();
+$('fFrom').addEventListener('focus',()=>{if(innerWidth<=760)setSheet('full')});
+$('fTo').addEventListener('focus',()=>{if(innerWidth<=760)setSheet('full')});
+$('fAdd').addEventListener('focus',()=>{if(innerWidth<=760)setSheet('full')});
+
+// ================= ishga tushirish =================
+applyTheme();setInterval(applyTheme,600000);
+render();
+try{const q=new URLSearchParams(location.search);
+ if(q.get('points')){st.points=[];st.tab='multi';addPoints(parsePoints(q.get('points').split('|').join('\n')))}
+ if(q.get('src')){st.tab='multi';fetch(q.get('src')).then(r=>r.text()).then(t=>{st.points=[];addPoints(parsePoints(t))}).catch(e=>{$('loadErr').textContent='Tashqi manbadan joylar olinmadi: '+e.message})}
+ render();
+}catch(e){}
+if(st.tab==='multi'&&st.points.length)fit();
+}
+</script>
+</body>
+</html>
