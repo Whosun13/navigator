@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigator — aqlli marshrut</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#14181f;--mute:#5d6673;--line:#e3e6eb;--brand:#0b63ce;--start:#16a34a;--end:#dc2626;--pt:#0b63ce;--warn:#b45309}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:380px 1fr;height:100vh;overflow:hidden}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px 16px 40px}
+#map{height:100%;width:100%}
+h1{font-size:20px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+section{border-top:1px solid var(--line);padding:12px 0}
+h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,select,input[type=text]{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 10px;min-height:38px;cursor:pointer}
+button:hover{border-color:#b9c0ca}
+button:focus-visible,select:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600;width:100%;min-height:46px;font-size:15px}
+button.primary:disabled{opacity:.5;cursor:default}
+button.sm{padding:4px 8px;min-height:30px;font-size:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1}
+.info{font-size:13px;color:var(--mute);margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--bg);border-radius:8px;padding:6px 8px;margin-top:6px;width:100%}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+#pts{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow-y:auto}
+#pts li{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+#pts li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pts li.isend .nm{color:var(--end);font-weight:600}
+.num{width:22px;height:22px;border-radius:50%;background:var(--pt);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}
+#hint{position:absolute;z-index:1000;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;display:none;box-shadow:0 4px 14px #0003}
+#mapwrap{position:relative;height:100%}
+#res .big{display:flex;gap:18px;margin:6px 0 8px}
+#res .big b{display:block;font-size:24px;line-height:1.1}
+#res .big span{font-size:12px;color:var(--mute)}
+.save{color:var(--start);font-size:13px;font-weight:600}
+ol.order{padding-left:0;list-style:none;margin:8px 0;font-size:13px}
+ol.order li{display:flex;gap:8px;align-items:center;padding:4px 0}
+ol.order li small{color:var(--mute);margin-left:auto;white-space:nowrap}
+details{margin-top:8px;font-size:13px}
+details ol{padding-left:20px;margin:6px 0}
+details li{margin:3px 0}
+textarea{width:100%;min-height:90px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px}
+.err{color:var(--end);font-size:13px;margin-top:6px}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+a{color:var(--brand)}
+.mk{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 5px #0006;color:#fff;font:700 11px/22px Inter,sans-serif;text-align:center}
+.me{width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px #2563eb33}
+#spin{display:none;font-size:13px;color:var(--brand);margin-top:8px}
+@media(max-width:760px){
+ body{grid-template-columns:1fr;grid-template-rows:48vh 1fr;overflow:auto;height:auto;min-height:100vh}
+ #mapwrap{grid-row:1;height:48vh;position:sticky;top:0;z-index:5}
+ #side{grid-row:2;border-right:0;overflow:visible}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+ <h1>Navigator</h1>
+ <p class="sub">A→B yo'nalish va ko'p nuqtali aqlli marshrut (prototip)</p>
+
+ <section>
+  <h2>1. Harakat turi</h2>
+  <div class="seg" id="modes">
+   <button data-m="foot" class="on">Piyoda</button>
+   <button data-m="car">Avtomobil</button>
+   <button data-m="bike">Velosiped</button>
+  </div>
+ </section>
+
+ <section>
+  <h2>2. Boshlanish nuqtasi</h2>
+  <div class="row">
+   <button id="bGeo">Mening joylashuvim</button>
+   <button id="bPickStart">Xaritadan tanlash</button>
+  </div>
+  <div id="startInfo" class="chip"><span class="dot" style="background:var(--start)"></span><span>Tanlanmagan</span></div>
+ </section>
+
+ <section>
+  <h2>3. Oraliq nuqtalar (<span id="cnt">0</span>)</h2>
+  <div class="row">
+   <button id="bAdd">Xaritada qo'shish</button>
+   <button id="bFile">Fayl yuklash</button>
+   <button id="bPaste">Matn joylash</button>
+   <button id="bDemo">Namuna: Toshkent, 20 ta</button>
+   <button id="bClear" class="sm">Tozalash</button>
+  </div>
+  <input type="file" id="file" accept=".csv,.txt,.json,.geojson" hidden>
+  <div id="pasteBox" hidden>
+   <textarea id="pasteTxt" placeholder="nomi,kenglik,uzunlik&#10;Chorsu bozori,41.3264,69.2353&#10;Amir Temur xiyoboni,41.3111,69.2797"></textarea>
+   <div class="row"><button id="bPasteOk">Qo'shish</button><button id="bPasteNo" class="sm">Bekor qilish</button></div>
+  </div>
+  <div id="loadErr" class="err"></div>
+  <ul id="pts"></ul>
+ </section>
+
+ <section>
+  <h2>4. Tugash nuqtasi</h2>
+  <select id="endSel" style="width:100%"></select>
+  <div class="row" style="margin-top:6px"><button id="bPickEnd">Xaritadan boshqa joy tanlash</button></div>
+  <div class="info">Ro'yxatdagi nuqtani ham "Oxirgi" tugmasi bilan tanlash mumkin.</div>
+ </section>
+
+ <section>
+  <h2>5. Optimallash mezoni</h2>
+  <div class="seg" id="crit">
+   <button data-c="duration" class="on">Eng tez (vaqt)</button>
+   <button data-c="distance">Eng qisqa (masofa)</button>
+  </div>
+  <div style="margin-top:12px"><button id="bRoute" class="primary">Marshrut tuzish</button></div>
+  <div id="spin">Hisoblanmoqda…</div>
+  <div id="routeErr" class="err"></div>
+ </section>
+
+ <section id="res" hidden>
+  <h2>Natija</h2>
+  <div class="big"><div><b id="rDist"></b><span>masofa</span></div><div><b id="rTime"></b><span>taxminiy vaqt</span></div></div>
+  <div id="rSave" class="save"></div>
+  <ol class="order" id="rOrder"></ol>
+  <div class="row">
+   <button id="bTrack">Kuzatishni yoqish</button>
+   <a id="lYandex" target="_blank" rel="noopener">Yandex Kartada ochish</a>
+   <a id="lGoogle" target="_blank" rel="noopener">Google Maps</a>
+  </div>
+  <details><summary>Burilishlar ro'yxati</summary><ol id="rSteps"></ol></details>
+ </section>
+
+ <p class="note">Xarita: © OpenStreetMap hissachilari, CARTO. Marshrut: OSRM (routing.openstreetmap.de, bepul ommaviy server, faqat sinov uchun).</p>
+</aside>
+
+<div id="mapwrap"><div id="map"></div><div id="hint"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const OSRM={foot:'https://routing.openstreetmap.de/routed-foot',car:'https://routing.openstreetmap.de/routed-car',bike:'https://routing.openstreetmap.de/routed-bike'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- holat ----
+let st={mode:'foot',crit:'duration',start:null,points:[],end:{type:'none'}};
+try{const s=JSON.parse(localStorage.getItem('nav_state')||'null');if(s&&Array.isArray(s.points))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('nav_state',JSON.stringify(st))}catch(e){}};
+let pick=null, uid=Date.now();
+
+// ---- xarita ----
+const map=L.map('map',{zoomControl:true}).setView([41.3111,69.2797],12);
+const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+L.control.layers({'CARTO (asosiy)':carto,'OpenStreetMap':osm}).addTo(map);
+let tileErr=0;const tileWarn=()=>{if(++tileErr===3){const h=$('hint');h.style.display='block';h.style.background='#dc2626';h.textContent="Xarita yuklanmadi. Faylni ilova ichida emas, Chrome yoki Edge brauzerida oching (yuklab oling, so'ng ikki marta bosing).";}};
+carto.on('tileerror',tileWarn);osm.on('tileerror',tileWarn);
+const layer=L.layerGroup().addTo(map), routeLayer=L.layerGroup().addTo(map);
+let meMarker=null, watchId=null;
+const icon=(txt,color)=>L.divIcon({className:'',html:`<div class="mk" style="background:${color}">${esc(txt)}</div>`,iconSize:[26,26],iconAnchor:[13,13]});
+
+function render(){
+ layer.clearLayers();
+ if(st.start)L.marker([st.start.lat,st.start.lon],{icon:icon('A','#16a34a'),draggable:true}).bindTooltip('Boshlanish').on('dragend',e=>{const p=e.target.getLatLng();st.start={lat:p.lat,lon:p.lng,name:'Tanlangan joy'};render()}).addTo(layer);
+ st.points.forEach((p,i)=>{
+  const isEnd=st.end.type==='point'&&st.end.id===p.id;
+  L.marker([p.lat,p.lon],{icon:icon(isEnd?'B':i+1,isEnd?'#dc2626':'#0b63ce'),draggable:true}).bindTooltip(esc(p.name))
+   .on('dragend',e=>{const q=e.target.getLatLng();p.lat=q.lat;p.lon=q.lng;save()}).addTo(layer);
+ });
+ if(st.end.type==='custom')L.marker([st.end.lat,st.end.lon],{icon:icon('B','#dc2626'),draggable:true}).bindTooltip('Tugash').on('dragend',e=>{const q=e.target.getLatLng();st.end.lat=q.lat;st.end.lon=q.lng;save()}).addTo(layer);
+ // boshlanish
+ $('startInfo').lastElementChild.textContent=st.start?`${st.start.name} (${st.start.lat.toFixed(5)}, ${st.start.lon.toFixed(5)})`:'Tanlanmagan';
+ // nuqtalar ro'yxati
+ $('cnt').textContent=st.points.length;
+ $('pts').innerHTML=st.points.map((p,i)=>{const isEnd=st.end.type==='point'&&st.end.id===p.id;
+  return `<li class="${isEnd?'isend':''}"><span class="num" style="${isEnd?'background:var(--end)':''}">${isEnd?'B':i+1}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><button class="sm" data-end="${p.id}">Oxirgi</button><button class="sm" data-del="${p.id}" aria-label="O'chirish">✕</button></li>`}).join('');
+ // tugash select
+ const opts=[['none','— tanlang —'],['loop','Boshlanishga qaytish (aylana)'],['custom',st.end.type==='custom'?'Xaritadan tanlangan joy':'Xaritadan tanlangan joy (hali yo\'q)']]
+  .concat(st.points.map(p=>['p:'+p.id,'Nuqta: '+p.name]));
+ $('endSel').innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
+ $('endSel').value=st.end.type==='point'?'p:'+st.end.id:st.end.type;
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));
+ document.querySelectorAll('#crit button').forEach(b=>b.classList.toggle('on',b.dataset.c===st.crit));
+ save();
+}
+
+function setPick(m){
+ pick=pick===m?null:m;
+ $('bPickStart').classList.toggle('on',pick==='start');$('bAdd').classList.toggle('on',pick==='point');$('bPickEnd').classList.toggle('on',pick==='end');
+ const h={start:'Boshlanish nuqtasini xaritada bosing',point:'Nuqta qo\'shish uchun xaritani bosing (tugatish uchun tugmani yana bosing)',end:'Tugash nuqtasini xaritada bosing'}[pick];
+ $('hint').style.display=h?'block':'none';$('hint').textContent=h||'';
+ map.getContainer().style.cursor=pick?'crosshair':'';
+}
+map.on('click',e=>{
+ const {lat,lng}=e.latlng;
+ if(pick==='start'){st.start={lat,lon:lng,name:'Tanlangan joy'};setPick(null)}
+ else if(pick==='point'){st.points.push({id:++uid,name:'Nuqta '+(st.points.length+1),lat,lon:lng})}
+ else if(pick==='end'){st.end={type:'custom',lat,lon:lng};setPick(null)}
+ else return;
+ render();
+});
+
+// ---- tugmalar ----
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m){st.mode=m;render()}};
+$('crit').onclick=e=>{const c=e.target.dataset.c;if(c){st.crit=c;render()}};
+$('bPickStart').onclick=()=>setPick('start');
+$('bAdd').onclick=()=>setPick('point');
+$('bPickEnd').onclick=()=>setPick('end');
+$('bClear').onclick=()=>{st.points=[];if(st.end.type==='point')st.end={type:'none'};routeLayer.clearLayers();$('res').hidden=true;render()};
+$('pts').onclick=e=>{
+ const d=e.target.dataset;
+ if(d.del){const id=+d.del;st.points=st.points.filter(p=>p.id!==id);if(st.end.type==='point'&&st.end.id===id)st.end={type:'none'};render()}
+ if(d.end){st.end={type:'point',id:+d.end};render()}
+};
+$('endSel').onchange=e=>{const v=e.target.value;
+ if(v.startsWith('p:'))st.end={type:'point',id:+v.slice(2)};
+ else if(v==='custom'){if(st.end.type!=='custom'){setPick('end');return}}
+ else st.end={type:v};
+ render()};
+
+$('bGeo').onclick=()=>{
+ if(!navigator.geolocation){$('routeErr').textContent='Brauzer joylashuvni aniqlashni qo\'llamaydi.';return}
+ $('startInfo').lastElementChild.textContent='Joylashuv aniqlanmoqda…';
+ navigator.geolocation.getCurrentPosition(p=>{
+  st.start={lat:p.coords.latitude,lon:p.coords.longitude,name:'Mening joylashuvim'};render();map.setView([st.start.lat,st.start.lon],15);
+ },err=>{render();$('routeErr').textContent='Joylashuv olinmadi: '+(err.code===1?'ruxsat berilmadi. Brauzer sozlamalarida joylashuvga ruxsat bering yoki xaritadan tanlang.':err.message)},{enableHighAccuracy:true,timeout:15000});
+};
+
+// ---- fayl / matn yuklash ----
+function parsePoints(text){
+ text=text.trim();const out=[];
+ if(text.startsWith('{')||text.startsWith('[')){
+  const j=JSON.parse(text);
+  const arr=j.type==='FeatureCollection'?j.features:Array.isArray(j)?j:(j.points||[]);
+  arr.forEach((f,i)=>{
+   if(f&&f.type==='Feature'&&f.geometry&&f.geometry.type==='Point'){const [lon,lat]=f.geometry.coordinates;out.push({name:(f.properties&&(f.properties.name||f.properties.nomi))||'Nuqta '+(i+1),lat:+lat,lon:+lon})}
+   else if(f){const lat=+(f.lat??f.latitude??f.kenglik),lon=+(f.lon??f.lng??f.longitude??f.uzunlik);out.push({name:f.name||f.nomi||'Nuqta '+(i+1),lat,lon})}
+  });
+ }else{
+  text.split(/\r?\n/).forEach((line,i)=>{
+   if(!line.trim())return;
+   const sep=line.includes('\t')?'\t':line.includes(';')?';':',';
+   const c=line.split(sep).map(s=>s.trim().replace(/^"|"$/g,''));
+   const nums=c.map(x=>x!==''&&isFinite(+x));
+   let lat,lon,name;
+   const k=nums.findIndex((v,idx)=>v&&nums[idx+1]);
+   if(k<0)return; // sarlavha yoki noto'g'ri qator
+   lat=+c[k];lon=+c[k+1];name=c.filter((_,idx)=>idx!==k&&idx!==k+1).join(' ')||'Nuqta '+(out.length+1);
+   out.push({name,lat,lon});
+  });
+ }
+ const ok=out.filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180);
+ // kenglik/uzunlik almashib qolgan bo'lsa (O'zbekiston: lat 37-46, lon 55-74)
+ ok.forEach(p=>{if(p.lat>50&&p.lon<50){const t=p.lat;p.lat=p.lon;p.lon=t}});
+ return ok;
+}
+function addPoints(list){
+ if(!list.length){$('loadErr').textContent='Faylda koordinatali nuqta topilmadi. Format: nomi,kenglik,uzunlik';return}
+ $('loadErr').textContent='';
+ list.forEach(p=>st.points.push({id:++uid,name:String(p.name).slice(0,80),lat:p.lat,lon:p.lon}));
+ render();fit();
+}
+function fit(){const ll=st.points.map(p=>[p.lat,p.lon]);if(st.start)ll.push([st.start.lat,st.start.lon]);if(ll.length)map.fitBounds(ll,{padding:[30,30]})}
+$('bFile').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{addPoints(parsePoints(t))}catch(err){$('loadErr').textContent='Faylni o\'qib bo\'lmadi: '+err.message}});e.target.value=''};
+$('bPaste').onclick=()=>{$('pasteBox').hidden=false;$('pasteTxt').focus()};
+$('bPasteNo').onclick=()=>{$('pasteBox').hidden=true};
+$('bPasteOk').onclick=()=>{try{addPoints(parsePoints($('pasteTxt').value));$('pasteBox').hidden=true;$('pasteTxt').value=''}catch(err){$('loadErr').textContent='Matnni o\'qib bo\'lmadi: '+err.message}};
+
+// Namuna nuqtalar (koordinatalar taxminiy)
+const DEMO=[['Amir Temur xiyoboni',41.3111,69.2797],['Mustaqillik maydoni',41.3133,69.2733],['Chorsu bozori',41.3264,69.2353],['Hazrati Imom majmuasi',41.3385,69.2400],['Toshkent teleminorasi',41.3456,69.2853],['Minor masjidi',41.3389,69.2795],['Magic City',41.3036,69.2457],['Oloy bozori',41.3195,69.2885],['Navoiy teatri',41.3060,69.2700],['Mega Planet',41.3675,69.2890],['Temir yo\'l vokzali',41.2920,69.2870],['Toshkent aeroporti',41.2579,69.2812],['Botanika bog\'i',41.3440,69.3290],['Samarqand Darvoza',41.3180,69.2290],['Ko\'kaldosh madrasasi',41.3257,69.2373],['Tashkent City Mall',41.3150,69.2470],['Kosmonavtlar metro',41.3060,69.2860],['Sergeli',41.2270,69.2190],['Chilonzor metro',41.2750,69.2040],['Qo\'yliq bozori',41.2410,69.3360]];
+$('bDemo').onclick=()=>addPoints(DEMO.map(([name,lat,lon])=>({name,lat,lon})));
+
+// ---- OSRM ----
+async function getJSON(url){
+ const r=await fetch(url);const j=await r.json().catch(()=>null);
+ if(!r.ok||!j||j.code!=='Ok')throw new Error((j&&(j.message||j.code))||('HTTP '+r.status));
+ return j;
+}
+const cstr=ps=>ps.map(p=>p.lon.toFixed(6)+','+p.lat.toFixed(6)).join(';');
+function hav(a,b){const R=6371e3,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lon-a.lon)*t;const x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+async function matrix(ps){
+ try{
+  const j=await getJSON(`${OSRM[st.mode]}/table/v1/driving/${cstr(ps)}?annotations=duration,distance`);
+  return {M:st.crit==='distance'?j.distances:j.durations,D:j.distances,T:j.durations,approx:false};
+ }catch(e){
+  const speed={foot:1.3,car:9,bike:4}[st.mode];
+  const D=ps.map(a=>ps.map(b=>hav(a,b)*1.3));
+  return {M:D,D,T:D.map(r=>r.map(d=>d/speed)),approx:true,err:e.message};
+ }
+}
+async function route(ps){
+ // ko'p nuqta bo'lsa, bo'laklarga bo'lib so'raymiz
+ const CH=25;let legs=[],coords=[],dist=0,dur=0;
+ for(let i=0;i<ps.length-1;i+=CH-1){
+  const part=ps.slice(i,i+CH);
+  const j=await getJSON(`${OSRM[st.mode]}/route/v1/driving/${cstr(part)}?overview=full&geometries=geojson&steps=true`);
+  const r=j.routes[0];legs=legs.concat(r.legs);coords=coords.concat(r.geometry.coordinates);dist+=r.distance;dur+=r.duration;
+ }
+ return {legs,coords,dist,dur};
+}
+
+// ---- optimallash: start (0) va finish (n-1) qat'iy, oradagilar tartibi tanlanadi ----
+function pathCost(M,p){let c=0;for(let i=0;i<p.length-1;i++)c+=M[p[i]][p[i+1]];return c}
+function heldKarp(M,s,e,mid){
+ const k=mid.length,N=1<<k,dp=new Float64Array(N*k).fill(Infinity),par=new Int16Array(N*k).fill(-1);
+ for(let j=0;j<k;j++)dp[(1<<j)*k+j]=M[s][mid[j]];
+ for(let m=1;m<N;m++)for(let j=0;j<k;j++){const v=dp[m*k+j];if(!(m&(1<<j))||v===Infinity)continue;
+  for(let n=0;n<k;n++){if(m&(1<<n))continue;const nm=m|(1<<n),c=v+M[mid[j]][mid[n]];if(c<dp[nm*k+n]){dp[nm*k+n]=c;par[nm*k+n]=j}}}
+ let best=Infinity,bj=-1,full=N-1;
+ for(let j=0;j<k;j++){const c=dp[full*k+j]+M[mid[j]][e];if(c<best){best=c;bj=j}}
+ const ord=[];let m=full,j=bj;while(j>=0){ord.push(mid[j]);const pj=par[m*k+j];m&=~(1<<j);j=pj}
+ return [s,...ord.reverse(),e];
+}
+function improve(M,p){
+ let better=true;
+ while(better){better=false;
+  // 2-opt (yo'nalishli matritsa uchun to'liq narxni qayta hisoblaymiz)
+  for(let i=1;i<p.length-2;i++)for(let j=i+1;j<p.length-1;j++){
+   const q=p.slice(0,i).concat(p.slice(i,j+1).reverse(),p.slice(j+1));
+   if(pathCost(M,q)<pathCost(M,p)-1e-9){p=q;better=true}
+  }
+  // or-opt: 1-3 nuqtadan iborat bo'lakni boshqa joyga ko'chirish
+  for(let len=1;len<=3;len++)for(let i=1;i+len<p.length;i++){
+   const seg=p.slice(i,i+len),rest=p.slice(0,i).concat(p.slice(i+len));
+   for(let k=1;k<rest.length;k++){const q=rest.slice(0,k).concat(seg,rest.slice(k));if(pathCost(M,q)<pathCost(M,p)-1e-9){p=q;better=true;break}}
+  }
+ }
+ return p;
+}
+function heuristic(M,s,e,mid){
+ let best=null;
+ for(let r=0;r<Math.max(8,40-mid.length);r++){
+  let left=mid.slice(),p=[s],cur=s;
+  if(r>0){const f=left.splice(Math.floor(Math.random()*left.length),1)[0];p.push(f);cur=f}
+  while(left.length){let bi=0;for(let i=1;i<left.length;i++)if(M[cur][left[i]]<M[cur][left[bi]])bi=i;cur=left.splice(bi,1)[0];p.push(cur)}
+  p.push(e);p=improve(M,p);
+  if(!best||pathCost(M,p)<pathCost(M,best))best=p;
+ }
+ return best;
+}
+function solve(M,s,e,mid){if(!mid.length)return[s,e];return mid.length<=12?heldKarp(M,s,e,mid):heuristic(M,s,e,mid)}
+
+// ---- asosiy hisob ----
+const fmtD=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':Math.round(m)+' m';
+const fmtT=s=>{const m=Math.round(s/60);return m>=60?Math.floor(m/60)+' soat '+(m%60)+' daq':m+' daq'};
+let lastPts=[];
+$('bRoute').onclick=async()=>{
+ $('routeErr').textContent='';
+ if(!st.start){$('routeErr').textContent='Avval boshlanish nuqtasini tanlang.';return}
+ let endPt=null,mids=st.points.slice();
+ if(st.end.type==='point'){endPt=st.points.find(p=>p.id===st.end.id);mids=mids.filter(p=>p.id!==st.end.id)}
+ else if(st.end.type==='custom')endPt={name:'Tugash nuqtasi',lat:st.end.lat,lon:st.end.lon};
+ else if(st.end.type==='loop')endPt={name:'Boshlanishga qaytish',lat:st.start.lat,lon:st.start.lon};
+ else{$('routeErr').textContent='Tugash nuqtasini tanlang (4-bo\'lim).';return}
+ if(mids.length>60){$('routeErr').textContent='Hozircha ko\'pi bilan 60 ta oraliq nuqta.';return}
+ $('bRoute').disabled=true;$('spin').style.display='block';
+ try{
+  const all=[{...st.start},...mids,endPt];
+  let order=all.map((_,i)=>i),saveTxt='',approx=false;
+  if(mids.length>1){
+   $('spin').textContent='Nuqtalar orasidagi masofalar olinmoqda…';
+   const mx=await matrix(all);approx=mx.approx;
+   $('spin').textContent='Eng yaxshi tartib hisoblanmoqda…';
+   await new Promise(r=>setTimeout(r,20));
+   order=solve(mx.M,0,all.length-1,mids.map((_,i)=>i+1));
+   const naive=pathCost(mx.M,all.map((_,i)=>i)),opt=pathCost(mx.M,order);
+   if(naive>opt+1)saveTxt=`Ro'yxatdagi tartibga nisbatan ${st.crit==='distance'?fmtD(naive-opt):fmtT(naive-opt)} tejaldi (${Math.round((1-opt/naive)*100)}%).`;
+  }
+  $('spin').textContent='Yo\'l chizilmoqda…';
+  const seq=order.map(i=>all[i]);lastPts=seq;
+  const r=await route(seq);
+  drawResult(seq,r,saveTxt,approx);
+ }catch(e){$('routeErr').textContent='Marshrut olinmadi: '+e.message+'. Internetni tekshiring yoki birozdan so\'ng qayta urinib ko\'ring (bepul server band bo\'lishi mumkin).'}
+ finally{$('bRoute').disabled=false;$('spin').style.display='none';$('spin').textContent='Hisoblanmoqda…'}
+};
+
+const MOD={left:'chapga','right':'o\'ngga','slight left':'biroz chapga','slight right':'biroz o\'ngga','sharp left':'keskin chapga','sharp right':'keskin o\'ngga',straight:'to\'g\'riga',uturn:'ortga qayrilib'};
+function stepText(s,legIdx,seq){
+ const m=s.maneuver,dir=MOD[m.modifier]||'',road=s.name?` — ${s.name}`:'';
+ switch(m.type){
+  case 'depart':return 'Yo\'lga chiqing'+road;
+  case 'arrive':return `Yetib keldingiz: ${seq[legIdx+1].name}`;
+  case 'roundabout':case 'rotary':return `Aylanma yo'lga kiring, ${m.exit||''}-chiqishdan chiqing`+road;
+  case 'fork':return `Ayrilishda ${dir} yuring`+road;
+  case 'end of road':return `Yo'l oxirida ${dir} buriling`+road;
+  case 'merge':return `Qo'shiling (${dir})`+road;
+  case 'on ramp':case 'off ramp':return `Burilish yo'liga ${dir} chiqing`+road;
+  case 'continue':case 'new name':return (m.modifier==='straight'||!dir?'To\'g\'riga davom eting':`${dir} davom eting`)+road;
+  default:return (dir?`${dir[0].toUpperCase()+dir.slice(1)} buriling`:'Davom eting')+road;
+ }
+}
+function drawResult(seq,r,saveTxt,approx){
+ routeLayer.clearLayers();
+ const line=L.polyline(r.coords.map(([x,y])=>[y,x]),{color:'#0b63ce',weight:6,opacity:.85}).addTo(routeLayer);
+ seq.forEach((p,i)=>{if(i===0||i===seq.length-1)return;L.marker([p.lat,p.lon],{icon:icon(i,'#0b63ce'),zIndexOffset:500}).bindTooltip(`${i}. ${esc(p.name)}`).addTo(routeLayer)});
+ const last=seq[seq.length-1];L.marker([last.lat,last.lon],{icon:icon('B','#dc2626'),zIndexOffset:600}).bindTooltip(esc(last.name)).addTo(routeLayer);
+ layer.eachLayer(m=>{if(m.options.icon&&m.options.icon.options.html.includes('#0b63ce'))m.setOpacity(0)});
+ map.fitBounds(line.getBounds(),{padding:[30,30]});
+ $('res').hidden=false;
+ $('rDist').textContent=fmtD(r.dist);$('rTime').textContent=fmtT(r.dur);
+ $('rSave').textContent=(saveTxt||'')+(approx?' Diqqat: masofalar jadvali olinmadi, tartib to\'g\'ri chiziq bo\'yicha taxminiy hisoblandi.':'');
+ let acc=0;
+ $('rOrder').innerHTML=seq.map((p,i)=>{if(i>0)acc+=r.legs[i-1].duration;
+  const lab=i===0?'A':i===seq.length-1?'B':i,col=i===0?'#16a34a':i===seq.length-1?'#dc2626':'#0b63ce';
+  return `<li><span class="num" style="background:${col}">${lab}</span>${esc(p.name)}<small>${i?'+'+fmtT(acc):'start'}</small></li>`}).join('');
+ $('rSteps').innerHTML=r.legs.flatMap((l,li)=>l.steps.filter(s=>s.maneuver.type!=='depart'||li===0).map(s=>`<li>${esc(stepText(s,li,seq))} <small>(${fmtD(s.distance)})</small></li>`)).join('');
+ const ll=p=>p.lat.toFixed(6)+','+p.lon.toFixed(6);
+ $('lYandex').href='https://yandex.uz/maps/?rtext='+seq.map(ll).join('~')+'&rtt='+({foot:'pd',car:'auto',bike:'bc'}[st.mode]);
+ const g=seq.slice(1,-1).slice(0,9).map(ll).join('|');
+ $('lGoogle').href=`https://www.google.com/maps/dir/?api=1&origin=${ll(seq[0])}&destination=${ll(last)}&travelmode=${{foot:'walking',car:'driving',bike:'bicycling'}[st.mode]}`+(g?'&waypoints='+encodeURIComponent(g):'');
+}
+
+// ---- jonli kuzatish ----
+$('bTrack').onclick=()=>{
+ if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;$('bTrack').textContent='Kuzatishni yoqish';$('bTrack').classList.remove('on');return}
+ if(!navigator.geolocation)return;
+ $('bTrack').textContent='Kuzatishni o\'chirish';$('bTrack').classList.add('on');
+ watchId=navigator.geolocation.watchPosition(p=>{
+  const ll=[p.coords.latitude,p.coords.longitude];
+  if(!meMarker)meMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:1000}).addTo(map);
+  meMarker.setLatLng(ll);map.panTo(ll);
+ },err=>{$('routeErr').textContent='Kuzatish xatosi: '+err.message},{enableHighAccuracy:true});
+};
+
+render();
+if(st.points.length||st.start)fit();
+// Integratsiya: ?src=URL (JSON/GeoJSON/CSV qaytaradigan manzil) yoki ?points=nomi,lat,lon|nomi,lat,lon
+try{
+ const q=new URLSearchParams(location.search);
+ if(q.get('points')){st.points=[];addPoints(parsePoints(q.get('points').split('|').join('\n')))}
+ if(q.get('src'))fetch(q.get('src')).then(r=>r.text()).then(t=>{st.points=[];addPoints(parsePoints(t))}).catch(e=>{$('loadErr').textContent='Tashqi manbadan nuqtalar olinmadi: '+e.message});
+}catch(e){}
+}
+</script>
+</body>
+</html>
